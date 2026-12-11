@@ -5,6 +5,12 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- A closure body can be an assignment: `|| count += 1`.
+- Text built with `{}` can be passed to `push_str` and other methods that
+  borrow text: `s.push_str("line {i}")`.
+
 ## [0.1.0] - 2026-12-11
 
 ### Added
