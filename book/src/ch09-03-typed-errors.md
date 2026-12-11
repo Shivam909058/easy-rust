@@ -97,15 +97,57 @@ now a real error, `?` in `start` converts it into a `T!` error automatically.
 ## Wrapping other errors
 
 A typed error often wraps errors from other code. Give the variant a field for
-the original error, and convert with `map_err`, which changes the error inside
-a result and leaves a success alone:
+the original error and mark it `@from`. thiserror then writes the conversion, so
+`?` turns the original error into your variant by itself:
 
 ```rt
 use thiserror.Error
 
-@derive(Error)
+@derive(Debug, Error)
 @noderive
-@derive(Debug)
+enum LoadError {
+    @error("cannot read the file: {0}")
+    Io(@from std.io.Error),
+    @error("bad number: {0}")
+    Parse(@from std.num.ParseIntError),
+}
+
+fn load(ref path: str) -> Result<int, LoadError> {
+    let text = std.fs.read_to_string(path)?
+    let n = text.trim().parse::<int>()?
+    n
+}
+
+fn main() {
+    match load(ref "no/such/file") {
+        Ok(n) => print(n)
+        Err(e) => print(e)
+    }
+}
+```
+
+```output
+cannot read the file: No such file or directory (os error 2)
+```
+
+Each `?` here sees a different error type, an I/O error on the first line and a
+parse error on the second, and `@from` supplies both conversions. A type can
+have only one `@from` variant per source error type.
+
+`std.io.Error` cannot be cloned or compared, so this enum turns off RT's
+automatic derives with `@noderive` and asks for `Debug` and `Error` itself.
+
+### The alternative: map_err
+
+Without `@from`, convert by hand with `map_err`, which changes the error inside
+a result and leaves a success alone. It is useful when the same source error
+should become different variants depending on where it happened:
+
+```rt
+use thiserror.Error
+
+@derive(Debug, Error)
+@noderive
 enum LoadError {
     @error("cannot read the file")
     Io(std.io.Error),
@@ -130,9 +172,6 @@ fn main() {
 ```output
 cannot read the file
 ```
-
-`std.io.Error` cannot be cloned or compared, so this enum turns off RT's
-automatic derives with `@noderive` and asks for `Debug` only.
 
 ## Which one to use
 

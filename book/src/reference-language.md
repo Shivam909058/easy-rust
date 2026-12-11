@@ -309,8 +309,32 @@ Literals, ranges (`1..=5`), `a | b`, tuples, structs, slices (`[first, ..]`),
 `_`, `..` and guards (`if cond`). `match` on a `str` accepts string
 literals.
 
-Arms are separated by newlines (commas allowed). See
-[Patterns](ch19-00-patterns.md).
+Arms are separated by newlines (commas allowed). `n @ 1..=9` binds the value
+while testing it. A list can be matched by length and position:
+
+```rt
+fn describe(items: list[int]) -> str {
+    match items {
+        [] => "empty"
+        [x] => "just {x}"
+        [first, .., last] => "{first} to {last}"
+    }
+}
+
+fn main() {
+    print(describe([]))
+    print(describe([5]))
+    print(describe([1, 2, 3]))
+}
+```
+
+```output
+empty
+just 5
+1 to 3
+```
+
+See [Patterns](ch19-00-patterns.md).
 
 ## Traits, impls and generics
 

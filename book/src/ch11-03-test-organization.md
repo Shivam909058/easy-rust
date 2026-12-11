@@ -72,15 +72,50 @@ A program with only `src/main.rt` cannot be imported by integration tests. Keep
 
 ## Sharing helpers between test files
 
-Every file in `tests/` is a separate program. To share setup code, put it in a
-module of your library, for example `src/testing.rt`, and import it from each
-test file with `use adder.testing.sample_user`.
+Every file in `tests/` is a separate program, but a folder is not a test file.
+Put shared setup in `tests/common/mod.rt`, and `rt test` will not treat it as a
+test program:
+
+```text
+adder/
+└── tests/
+    ├── api.rt
+    └── common/
+        └── mod.rt
+```
+
+`tests/common/mod.rt`:
+
+```rt,ignore
+fn sample() -> int {
+    40
+}
+```
+
+Declare the module with `mod common` at the top of each test file that needs
+it, and call its functions as `common.sample()`:
+
+```rt,ignore
+mod common
+use adder.add_two
+
+test "uses the helper" {
+    assert_eq(add_two(common.sample()), 42)
+}
+```
+
+To run just this file, use `rt test --test api`. Helpers that are useful
+outside tests can instead live in a module of your library, such as
+`src/testing.rt`, imported with `use adder.testing.sample_user`.
 
 ## Summary
 
 - `test "name" { }` defines a test; `rt test` runs them all.
 - `assert`, `assert_eq` and `assert_ne` check results.
-- Use `@test fn` when you need `@should_panic` or `@ignore`.
+- Put `@should_panic` and `@ignore` above a `test` block; `@test fn` is the
+  alternative.
+- Share helpers in `tests/common/mod.rt` with `mod common`; run one file with
+  `rt test --test name`.
 - Unit tests live beside the code; integration tests live in `tests/`.
 
 Next: [An I/O Project](ch12-00-io-project.md).

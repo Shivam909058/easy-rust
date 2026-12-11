@@ -60,8 +60,28 @@ derives `PartialEq` and `Debug` for them.
 
 ## Testing that something panics
 
-Some code should panic on bad input. For this, write the test as a function
-with the attributes `@test` and `@should_panic`:
+Some code should panic on bad input. Put `@should_panic` on the line above the
+`test` block:
+
+```rt,test
+fn percent(n: int) -> int {
+    if n > 100 {
+        panic("{n} is more than 100 percent")
+    }
+    n
+}
+
+@should_panic(expected = "more than 100")
+test "rejects large values" {
+    percent(150)
+}
+```
+
+`expected` makes the test pass only if the panic message contains that text, so
+a panic for some other reason is not counted as success. Without it,
+`@should_panic` accepts any panic.
+
+If you prefer a plain function, `@test fn` takes the same attributes:
 
 ```rt,test
 fn percent(n: int) -> int {
@@ -77,12 +97,6 @@ fn rejects_large_values() {
     percent(150)
 }
 ```
-
-`expected` makes the test pass only if the panic message contains that text, so
-a panic for some other reason is not counted as success.
-
-Put attributes such as `@should_panic` and `@ignore` on a `@test fn`, not on a
-`test` block: RT does not apply attributes to `test` blocks.
 
 ## Tests that use ?
 

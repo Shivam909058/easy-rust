@@ -175,9 +175,52 @@ fn main() {
 from 1 to 4
 ```
 
+## @ bindings
+
+`name @ pattern` tests a value against a pattern and also keeps the whole value
+under a name. Without it, a range would check the number but not let you use it:
+
+```rt
+fn describe(n: int) -> str {
+    match n {
+        small @ 1..=9 => "small number {small}"
+        big @ 10..=99 => "big number {big}"
+        other => "number {other}"
+    }
+}
+
+fn main() {
+    print(describe(7))
+    print(describe(42))
+    print(describe(1000))
+}
+```
+
+```output
+small number 7
+big number 42
+number 1000
+```
+
+Inside a slice pattern, `rest @ ..` names the part that `..` would skip:
+
+```rt
+fn main() {
+    let items = [1, 2, 3, 4]
+    match &items[..] {
+        [first, rest @ ..] => print("first {first}, then {rest.len()} more")
+        [] => print("empty")
+    }
+}
+```
+
+```output
+first 1, then 3 more
+```
+
 ## Summary
 
 - Patterns appear in `match`, `if let`, `while let`, `let else`, `let`, `for`
   and parameters.
 - `let`, `for` and parameters need patterns that cannot fail.
-- Literals, ranges, `|`, guards, destructuring, `_` and `..` cover the rest.
+- Literals, ranges, `|`, guards, destructuring, `_`, `..` and `name @ pattern` cover the rest.

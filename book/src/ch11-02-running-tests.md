@@ -46,6 +46,14 @@ name become underscores, so `rt test two_to_zero` selects "adds two to zero":
 rt test zero
 ```
 
+## Running one test file
+
+Each file in `tests/` is its own test program. `--test` runs only one of them:
+
+```sh
+rt test --test api          # only tests/api.rt
+```
+
 ## Options after `--`
 
 `rt test` is `cargo test`. Arguments after `--` go to the test runner:
@@ -66,18 +74,20 @@ share a file, a port or an environment variable. If they must, use
 
 ## Ignoring slow tests
 
-Mark a slow test with `@ignore` so that it only runs when asked:
+Mark a slow test with `@ignore` so that it only runs when asked. Like
+`@should_panic`, it goes on the line above the `test` block:
 
 ```rt,test
-@test
-fn quick() {
+test "quick" {
     assert_eq(1 + 1, 2)
 }
 
-@test
 @ignore
-fn slow() {
+test "slow" {
     let total: int = (1..=100_000_000).sum()
     assert(total > 0)
 }
 ```
+
+`rt test` reports it as ignored; `rt test -- --ignored` runs it. A `@test fn`
+with `@ignore` works the same way.
