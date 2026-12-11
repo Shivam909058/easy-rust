@@ -1,0 +1,122 @@
+use serde.Serialize
+
+// Tuple struct + private helper
+struct Meters(float)
+
+private fn clamp(x: int, lo: int, hi: int) -> int {
+    if x < lo { lo } else if x > hi { hi } else { x }
+}
+
+// Generics: RT adds the `Clone` bound for you
+fn largest<T: PartialOrd>(items: list[T]) -> T {
+    var best = items[0]
+    for x in items {
+        if x > best {
+            best = x
+        }
+    }
+    best
+}
+
+trait Animal {
+    fn name(self) -> str
+    fn speak(self) -> str {
+        "{self.name()} makes a sound"
+    }
+}
+
+struct Dog { }
+struct Cat { lives: int = 9 }
+
+impl Animal for Dog {
+    fn name(self) -> str { "Dog" }
+    fn speak(self) -> str { "Woof" }
+}
+
+impl Animal for Cat {
+    fn name(self) -> str { "Cat with {self.lives} lives" }
+}
+
+@derive(Serialize)
+struct Point {
+    x: int
+    y: int
+}
+
+fn command(input: str) -> str {
+    match input {
+        "start" | "go" => "starting"
+        "stop" => "stopping"
+        other => "unknown: {other}"
+    }
+}
+
+// Raw Rust for anything RT doesn't cover
+rust {
+    pub fn checksum(bytes: &[u8]) -> u32 {
+        bytes.iter().map(|&b| b as u32).sum()
+    }
+}
+
+async fn fetch(id: int) -> str {
+    tokio.time.sleep(std.time.Duration.from_millis(10)).await
+    "item-{id}"
+}
+
+async fn main() -> ! {
+    print(Meters(3.5).0)
+    print(clamp(15, 0, 10), clamp(-3, 0, 10))
+    print(largest([3, 9, 2]), largest(["kiwi", "apple", "zebra"]))
+
+    let pets: list[Box<dyn Animal>] = [Box.new(Dog()), Box.new(Cat())]
+    for p in pets {
+        print(p.speak())
+    }
+
+    print(command("go"), "/", command("stop"), "/", command("fly"))
+
+    // a set from a list literal
+    let seen: set[str] = ["a", "b", "a"]
+    print("unique: {seen.len()}")
+
+    // while let + labels
+    var stack = [1, 2, 3]
+    while let Some(top) = stack.pop() {
+        print("pop {top}")
+    }
+    'outer: for i in 0..3 {
+        for j in 0..3 {
+            if i * j == 2 {
+                print("found {i}*{j}")
+                break 'outer
+            }
+        }
+    }
+
+    // macros pass straight through to Rust
+    let p = Point(x: 1, y: 2)
+    let json = serde_json.to_string(ref p)?
+    print(json)
+    let v = serde_json.json!({"ok": true, "n": 3})
+    print(v["n"])
+    print("checksum: {checksum(b"abc")}")
+
+    // sorting with closures
+    var names = ["mia", "Al", "zoe"]
+    names.sort_by_key(|n| n.to_lowercase())
+    print(names)
+
+    // async: spawn tasks; `move` closures get their own copy of `label`
+    let label = "job"
+    var handles = []
+    for id in 1..=3 {
+        handles.push(tokio.spawn(async move {
+            let item = fetch(id).await
+            "{label}:{item}"
+        }))
+    }
+    for h in handles {
+        print(h.await?)
+    }
+    print("label still usable: {label}")
+}

@@ -1,0 +1,14 @@
+use axum.Router
+use axum.routing.get
+use tower_http.trace.TraceLayer
+use state.AppState
+
+// The whole HTTP API. Handlers live in routes/health.rt and routes/items.rt.
+fn router(state: AppState) -> Router {
+    Router.new()
+        .route("/health", get(health.check))
+        .route("/items", get(items.list).post(items.create))
+        .route("/items/{{id}}", get(items.fetch).patch(items.update).delete(items.remove))
+        .layer(TraceLayer.new_for_http())
+        .with_state(state)
+}

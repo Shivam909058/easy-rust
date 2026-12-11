@@ -1,0 +1,32 @@
+use serde.{Serialize, Deserialize}
+
+@derive(Serialize, Deserialize)
+struct Item {
+    id: int
+    name: str
+    stock: int
+    price_cents: int
+}
+
+// Body of POST /items. Fields with a default may be left out of the JSON.
+@derive(Deserialize)
+struct NewItem {
+    name: str
+    stock: int = 0
+    price_cents: int = 0
+}
+
+// Body of PATCH /items/{id}: only the fields you send are changed.
+@derive(Deserialize)
+struct ItemPatch {
+    name: str?
+    stock: int?
+    price_cents: int?
+}
+
+// Query string of GET /items?limit=..&offset=..
+@derive(Deserialize)
+struct Page {
+    limit: int = 20
+    offset: int = 0
+}

@@ -1,0 +1,838 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Using RT: new projects and porting Rust</title>
+<meta name="description" content="Start RT projects, and port existing Rust code to RT one file at a time.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&amp;family=JetBrains+Mono:wght@400;600&amp;display=swap">
+<link rel="stylesheet" href="./assets/site.css">
+</head>
+<body class="doc">
+<a class="skip" href="#main">Skip to content</a>
+<header class="top">
+  <div class="top-in">
+    <a class="mark" href="./">RT</a>
+    <nav aria-label="Site"><ul><li><a href="./book/index.html">Book</a></li><li><a href="./production.html">Build a service</a></li><li><a href="./using-rt.html" aria-current="page">Use RT</a></li><li><a href="https://github.com/Shivam909058/easy-rust">GitHub</a></li></ul></nav>
+  </div>
+</header>
+<div class="doc-wrap">
+  <nav class="toc toc-side" aria-label="On this page">
+    <p class="toc-label">On this page</p>
+    <ol>
+<li><a href="#install">Install</a></li>
+<li><a href="#start-a-new-project">Start a new project</a></li>
+<li><a href="#project-layout">Project layout</a></li>
+<li><a href="#everyday-commands">Everyday commands</a></li>
+<li><a href="#add-crates">Add crates</a></li>
+<li><a href="#write-tests">Write tests</a></li>
+<li><a href="#release-builds">Release builds</a></li>
+<li><a href="#porting-an-existing-rust-project">Porting an existing Rust project</a>
+<ol>
+<li><a href="#the-project-before">The project before</a></li>
+<li><a href="#step-1-rt-init">Step 1: <code>rt init</code></a></li>
+<li><a href="#step-2-add-anyhow">Step 2: add <code>anyhow</code></a></li>
+<li><a href="#step-3-convert-the-crate-root">Step 3: convert the crate root</a></li>
+<li><a href="#step-4-convert-a-module">Step 4: convert a module</a></li>
+<li><a href="#how-mixed-crates-work">How mixed crates work</a></li>
+<li><a href="#porting-a-workspace">Porting a workspace</a></li>
+<li><a href="#rust-to-rt-cheat-sheet">Rust to RT cheat sheet</a></li>
+<li><a href="#what-to-keep-in-rust">What to keep in Rust</a></li>
+<li><a href="#migration-checklist">Migration checklist</a></li>
+<li><a href="#going-back">Going back</a></li>
+</ol></li>
+<li><a href="#summary">Summary</a></li>
+</ol>
+  </nav>
+  <main id="main" class="prose">
+    <details class="toc toc-top"><summary>On this page</summary>
+    <ol>
+<li><a href="#install">Install</a></li>
+<li><a href="#start-a-new-project">Start a new project</a></li>
+<li><a href="#project-layout">Project layout</a></li>
+<li><a href="#everyday-commands">Everyday commands</a></li>
+<li><a href="#add-crates">Add crates</a></li>
+<li><a href="#write-tests">Write tests</a></li>
+<li><a href="#release-builds">Release builds</a></li>
+<li><a href="#porting-an-existing-rust-project">Porting an existing Rust project</a>
+<ol>
+<li><a href="#the-project-before">The project before</a></li>
+<li><a href="#step-1-rt-init">Step 1: <code>rt init</code></a></li>
+<li><a href="#step-2-add-anyhow">Step 2: add <code>anyhow</code></a></li>
+<li><a href="#step-3-convert-the-crate-root">Step 3: convert the crate root</a></li>
+<li><a href="#step-4-convert-a-module">Step 4: convert a module</a></li>
+<li><a href="#how-mixed-crates-work">How mixed crates work</a></li>
+<li><a href="#porting-a-workspace">Porting a workspace</a></li>
+<li><a href="#rust-to-rt-cheat-sheet">Rust to RT cheat sheet</a></li>
+<li><a href="#what-to-keep-in-rust">What to keep in Rust</a></li>
+<li><a href="#migration-checklist">Migration checklist</a></li>
+<li><a href="#going-back">Going back</a></li>
+</ol></li>
+<li><a href="#summary">Summary</a></li>
+</ol>
+    </details>
+<h1 id="using-rt-new-projects-and-porting-rust">Using RT: New Projects and Porting Rust</h1>
+<p>This chapter is the practical guide to working with <code>rt</code>. The first half
+starts a project from nothing: installing, creating, building, testing and
+releasing. The second half takes an existing Rust project and moves it to RT
+one file at a time, with the Rust and RT files building side by side the
+whole way. Every command and output here comes from a real run.</p>
+<h2 id="install">Install</h2>
+<p>RT needs a Rust toolchain, because <code>rt</code> hands the generated code to <code>cargo</code>.
+Install Rust with <a href="https://rustup.rs">rustup</a> if you don't have it (RT needs
+Rust 1.88 or newer):</p>
+<figure class="code k-term"><pre><code class="lang-console">$ curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh</code></pre></figure>
+<p>Then install <code>rt</code> from the repository:</p>
+<figure class="code k-term"><pre><code class="lang-console">$ cargo install --git https://github.com/Shivam909058/easy-rust</code></pre></figure>
+<p>Check that it works:</p>
+<figure class="code k-term"><pre><code class="lang-console">$ rt version
+rt 0.1.0</code></pre></figure>
+<p>RT's syntax is close enough to Rust that Rust highlighting works well. In VS
+Code, add this to <code>settings.json</code>:</p>
+<figure class="code k-conf"><figcaption><span></span><span class="lang">JSON</span></figcaption><pre><code class="lang-json">"files.associations": { "*.rt": "rust" }</code></pre></figure>
+<p>In Neovim:</p>
+<figure class="code k-conf"><figcaption><span></span><span class="lang">Lua</span></figcaption><pre><code class="lang-lua">vim.filetype.add({ extension = { rt = "rust" } })</code></pre></figure>
+<p>rust-analyzer does not read <code>.rt</code> files. <code>rt check</code> gives you the compiler's
+errors, mapped to your <code>.rt</code> lines, and <code>rt emit</code> shows the Rust a file turns
+into.</p>
+<h2 id="start-a-new-project">Start a new project</h2>
+<figure class="code k-term"><pre><code class="lang-console">$ rt new hello
+Created RT project `hello`
+
+    cd hello
+    rt run
+
+$ cd hello
+$ rt run
+    Updating crates.io index
+     Locking 1 package to latest Rust 1.95.0 compatible version
+   Compiling anyhow v1.0.105
+   Compiling hello v0.1.0 (/…/hello/.rt)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.92s
+Hello from RT!</code></pre></figure>
+<p>The first build downloads and compiles the dependencies; later builds only
+compile what changed. This is the program <code>rt new</code> wrote in <code>src/main.rt</code>:</p>
+<figure class="code k-rt"><figcaption><span></span><span class="lang">RT</span></figcaption><pre><code class="lang-rt">// Run me with: rt run
+fn main() {
+    let name = "RT"
+    print("Hello from {name}!")
+}</code></pre></figure>
+<figure class="code k-term"><figcaption><span></span><span class="lang">Output</span></figcaption><pre><code class="lang-output">Hello from RT!</code></pre></figure>
+<p>Two other templates:</p>
+<ul>
+<li><code>rt new mathlib --lib</code> creates a library, <code>src/lib.rt</code>, with a function and a
+test. Run it with <code>rt test</code>.</li>
+<li><code>rt new api --web</code> creates a JSON API with axum, tokio and serde. It is
+where <a href="production.html">Building a Production Service</a> starts.</li>
+</ul>
+<h2 id="project-layout">Project layout</h2>
+<figure class="code k-term"><pre><code class="lang-text">hello/
+├── rt.toml        the manifest: name, version, dependencies (Cargo.toml format)
+├── rt.lock        exact dependency versions
+├── .gitignore     contains .rt/
+├── src/
+│   └── main.rt    your code
+└── .rt/           generated Rust and build output; never edit, never commit</code></pre></figure>
+<p>As the project grows:</p>
+<ul>
+<li>Every <code>.rt</code> file in <code>src/</code> is a module named after its path:
+<code>src/models/user.rt</code> is <code>models.user</code>. There are no <code>mod</code> declarations to
+write; <code>use models.user.User</code> imports from it.</li>
+<li>If there is a <code>src/lib.rt</code>, the modules belong to the library and
+<code>src/main.rt</code> uses them like any other code would. Use this layout for
+services: integration tests in <code>tests/</code> can then reach the same modules.</li>
+<li><code>src/bin/*.rt</code> are extra programs (<code>rt run --bin name</code>), and <code>tests/*.rt</code> are
+integration tests.</li>
+<li>Commit <code>rt.toml</code> and <code>rt.lock</code>. Never commit <code>.rt/</code>.</li>
+</ul>
+<h2 id="everyday-commands">Everyday commands</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Command</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>rt new &lt;name&gt; [--lib | --web]</code></td>
+<td>Create a project</td>
+</tr>
+<tr>
+<td><code>rt init</code></td>
+<td>Turn the cargo project in this folder into an RT project</td>
+</tr>
+<tr>
+<td><code>rt check</code></td>
+<td>Type-check without building a binary: the fastest feedback</td>
+</tr>
+<tr>
+<td><code>rt run [-- args]</code></td>
+<td>Build and run the program</td>
+</tr>
+<tr>
+<td><code>rt build [--release]</code></td>
+<td>Build; binaries land in <code>.rt/target/debug/</code> or <code>.rt/target/release/</code></td>
+</tr>
+<tr>
+<td><code>rt test [filter]</code></td>
+<td>Run the <code>test &quot;...&quot; { }</code> blocks and <code>tests/</code></td>
+</tr>
+<tr>
+<td><code>rt add &lt;crate&gt;</code> / <code>rt remove &lt;crate&gt;</code></td>
+<td>Change dependencies</td>
+</tr>
+<tr>
+<td><code>rt emit &lt;file.rt&gt;</code></td>
+<td>Print the Rust generated for one file</td>
+</tr>
+<tr>
+<td><code>rt clean</code></td>
+<td>Delete <code>.rt/</code></td>
+</tr>
+<tr>
+<td><code>rt version</code>, <code>rt help</code></td>
+<td></td>
+</tr>
+</tbody>
+</table></div>
+<p><code>rt</code> works from any folder inside a project. In a workspace, <code>-p &lt;package&gt;</code>
+picks a package and <code>--bin &lt;name&gt;</code> picks a program. Cargo flags pass through:
+<code>rt build --features x</code>, <code>rt test --keep-going</code>, <code>--target</code>, <code>-j 4</code>.</p>
+<p>A typical loop is <code>rt check</code> while you write, <code>rt run</code> or <code>rt test</code> to try it,
+and <code>rt emit src/file.rt</code> whenever you want to see what RT made of your code.</p>
+<h2 id="add-crates">Add crates</h2>
+<p>Any crate from crates.io works, with the same options as <code>cargo add</code>:</p>
+<figure class="code k-term"><pre><code class="lang-console">$ rt add serde --features derive
+$ rt add reqwest --features json
+$ rt add --dev tower --features util
+$ rt remove reqwest</code></pre></figure>
+<p><code>rt add</code> picks the newest compatible version, writes it to <code>rt.toml</code> and
+updates <code>rt.lock</code>. Then use the crate like a module: <code>use serde.Serialize</code>,
+<code>serde_json.to_string(ref value)?</code>. <code>rt.toml</code> is in <code>Cargo.toml</code> format, so
+git and path dependencies, features, <code>[profile.*]</code> and <code>[[bin]]</code> sections all
+work as they do in cargo.</p>
+<h2 id="write-tests">Write tests</h2>
+<p>Tests are <code>test &quot;...&quot; { }</code> blocks, next to the code they test or in <code>tests/</code>.
+They may use <code>?</code>; an error fails the test with its message.</p>
+<figure class="code k-rt"><figcaption><span></span><span class="lang">RT</span></figcaption><pre><code class="lang-rt">fn slug(title: str) -&gt; str {
+    title.trim().to_lowercase().replace(" ", "-")
+}
+
+test "spaces become dashes" {
+    assert_eq(slug(" Hello World "), "hello-world")
+}
+
+test "parsing can fail" {
+    let n: int = "42".parse()?
+    assert_eq(n, 42)
+    assert("x1".parse::&lt;int&gt;().is_err())
+}</code></pre></figure>
+<p><code>rt test</code> runs them all, and <code>rt test spaces</code> runs only the tests whose name
+contains <code>spaces</code>. <code>async test &quot;...&quot; { }</code> runs on a tokio runtime. More in
+<a href="book/ch11-00-testing.html">Writing Automated Tests</a>.</p>
+<h2 id="release-builds">Release builds</h2>
+<figure class="code k-term"><pre><code class="lang-console">$ rt build --release</code></pre></figure>
+<p>The optimized program is <code>.rt/target/release/&lt;name&gt;</code>: one native binary that
+runs without <code>rt</code> or Rust installed. Tune it with cargo's profile settings in
+<code>rt.toml</code>:</p>
+<figure class="code k-conf"><figcaption><span></span><span class="lang">TOML</span></figcaption><pre><code class="lang-toml">[profile.release]
+lto = true
+codegen-units = 1</code></pre></figure>
+<p>For a container image and CI, see
+<a href="production.html#ship-it-in-a-container">Building a Production Service</a>.</p>
+<h2 id="porting-an-existing-rust-project">Porting an existing Rust project</h2>
+<p>You don't have to rewrite anything to start using RT. <code>rt init</code> turns a cargo
+project into an RT project in place: it renames <code>Cargo.toml</code> to <code>rt.toml</code> (and
+<code>Cargo.lock</code> to <code>rt.lock</code>) and adds <code>.rt/</code> to <code>.gitignore</code>. Your <code>.rs</code> files
+are not touched and keep building. Then you convert files to <code>.rt</code> one at a
+time, building and testing after each one, and stop whenever you like: a
+crate can mix <code>.rs</code> and <code>.rt</code> files for as long as you want.</p>
+<p>The rest of this chapter ports a small project end to end.</p>
+<h3 id="the-project-before">The project before</h3>
+<p><code>legacy</code> is an ordinary cargo program with two modules: <code>pricing</code> computes an
+order total and has a unit test, and <code>report</code> formats the result.</p>
+<figure class="code k-term"><pre><code class="lang-console">$ cargo new legacy
+    Creating binary (application) `legacy` package
+note: see more `Cargo.toml` keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
+$ cd legacy</code></pre></figure>
+<figure class="code k-rust"><figcaption><span class="path">src/main.rs</span><span class="lang">Rust</span></figcaption><pre class="numbered"><code class="lang-rust">mod pricing;
+mod report;
+
+use pricing::{LineItem, total_cents};
+
+fn main() {
+    let cart = vec![
+        LineItem { sku: "bolt".to_string(), unit_cents: 25, qty: 40 },
+        LineItem { sku: "nut".to_string(), unit_cents: 5, qty: 100 },
+        LineItem { sku: "hinge".to_string(), unit_cents: 150, qty: 4 },
+    ];
+    let total = total_cents(&amp;cart, 10);
+    println!("{}", report::render(&amp;cart, total));
+}</code></pre></figure>
+<figure class="code k-rust"><figcaption><span class="path">src/pricing.rs</span><span class="lang">Rust</span></figcaption><pre class="numbered"><code class="lang-rust">#[derive(Debug, Clone)]
+pub struct LineItem {
+    pub sku: String,
+    pub unit_cents: u64,
+    pub qty: u32,
+}
+
+/// Sum of all lines minus a percentage discount, in whole cents.
+pub fn total_cents(items: &amp;[LineItem], discount_pct: u64) -&gt; u64 {
+    let gross: u64 = items.iter().map(|i| i.unit_cents * i.qty as u64).sum();
+    gross - gross * discount_pct / 100
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn applies_the_discount() {
+        let items = vec![LineItem { sku: "a".into(), unit_cents: 1000, qty: 3 }];
+        assert_eq!(total_cents(&amp;items, 10), 2700);
+    }
+}</code></pre></figure>
+<figure class="code k-rust"><figcaption><span class="path">src/report.rs</span><span class="lang">Rust</span></figcaption><pre class="numbered"><code class="lang-rust">use crate::pricing::LineItem;
+
+pub fn render(items: &amp;[LineItem], total_cents: u64) -&gt; String {
+    let mut out = String::new();
+    for item in items {
+        out.push_str(&amp;format!("{:&lt;6}{:&gt;4} x {}\n", item.sku, item.qty, money(item.unit_cents)));
+    }
+    out.push_str(&amp;format!("total: {}", money(total_cents)));
+    out
+}
+
+fn money(cents: u64) -&gt; String {
+    format!("${}.{:02}", cents / 100, cents % 100)
+}</code></pre></figure>
+<figure class="code k-term"><pre><code class="lang-console">$ cargo run
+   Compiling legacy v0.1.0 (/…/legacy)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.42s
+     Running `target/debug/legacy`
+bolt    40 x $0.25
+nut    100 x $0.05
+hinge    4 x $1.50
+total: $18.90</code></pre></figure>
+<h3 id="step-1-rt-init">Step 1: <code>rt init</code></h3>
+<figure class="code k-term"><pre><code class="lang-console">$ rt init
+  Cargo.toml -&gt; rt.toml
+
+This is now an RT project. Your .rs files build as they are:
+
+    rt build
+
+Convert one file at a time: rename x.rs to x.rt and switch it to RT syntax
+(`rt emit x.rt` shows the Rust it becomes). The old target/ folder can be deleted.</code></pre></figure>
+<p>Nothing else changed. The same program and the same test now build through
+<code>rt</code>:</p>
+<figure class="code k-term"><pre><code class="lang-console">$ rt run
+   Compiling legacy v0.1.0 (/…/legacy/.rt)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.16s
+bolt    40 x $0.25
+nut    100 x $0.05
+hinge    4 x $1.50
+total: $18.90
+$ rt test
+   Compiling legacy v0.1.0 (/…/legacy/.rt)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.12s
+
+running 1 test
+.
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s</code></pre></figure>
+<p>Commit this step on its own. It is the point you can always return to.</p>
+<h3 id="step-2-add-anyhow">Step 2: add <code>anyhow</code></h3>
+<p>RT's error types (<code>T!</code>, a <code>main</code> that uses <code>?</code>) and <code>test</code> blocks are built on
+the <code>anyhow</code> crate. Projects made with <code>rt new</code> have it; a ported project
+usually doesn't, so add it before converting any file. (If you convert first,
+<code>rt</code> stops and asks for it, and in rt 0.1 <code>rt add</code> stops with the same message;
+then add the line <code>anyhow = &quot;1.0&quot;</code> under <code>[dependencies]</code> in <code>rt.toml</code> by
+hand.)</p>
+<figure class="code k-term"><pre><code class="lang-console">$ rt add anyhow
+    Updating crates.io index
+      Adding anyhow v1.0.105 to dependencies
+             Features:
+             + std
+             - backtrace
+    Updating crates.io index
+     Locking 1 package to latest Rust 1.95.0 compatible version
+      Adding anyhow v1.0.105</code></pre></figure>
+<h3 id="step-3-convert-the-crate-root">Step 3: convert the crate root</h3>
+<p>Start with the crate root, <code>src/main.rs</code> (or <code>src/lib.rs</code> for a library). It is
+usually short, and once it is RT, <code>rt</code> writes the <code>mod</code> lines for the whole
+crate. Rename it to <code>src/main.rt</code> and change the syntax:</p>
+<figure class="code k-rt"><figcaption><span class="path">src/main.rt</span><span class="lang">RT</span></figcaption><pre class="numbered"><code class="lang-rt">use pricing.{LineItem, total_cents}
+
+fn main() {
+    let cart = [
+        LineItem(sku: "bolt".to_string(), unit_cents: 25, qty: 40),
+        LineItem(sku: "nut".to_string(), unit_cents: 5, qty: 100),
+        LineItem(sku: "hinge".to_string(), unit_cents: 150, qty: 4),
+    ]
+    let total = total_cents(ref cart, 10)
+    print(report.render(ref cart, total))
+}</code></pre></figure>
+<ul class="notes">
+<li>The <code>mod pricing;</code> and <code>mod report;</code> lines are gone: RT declares a module
+for every file in <code>src/</code>, whether it is <code>.rs</code> or <code>.rt</code>.</li>
+<li><code>vec![...]</code> is a list literal <code>[...]</code>, and <code>&amp;cart</code> is <code>ref cart</code>: a
+read-only borrow, so <code>cart</code> is not copied.</li>
+<li><code>LineItem</code> is still defined in Rust, in <code>pricing.rs</code>. RT knows the field
+types of structs written in RT, but not of Rust structs, so a text field of
+a Rust struct still needs <code>&quot;bolt&quot;.to_string()</code>. Once <code>pricing</code> is RT too,
+<code>LineItem(sku: &quot;bolt&quot;, ...)</code> is enough.</li>
+</ul>
+<figure class="code k-term"><pre><code class="lang-console">$ rt run
+   Compiling anyhow v1.0.105
+   Compiling legacy v0.1.0 (/…/legacy/.rt)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.69s
+bolt    40 x $0.25
+nut    100 x $0.05
+hinge    4 x $1.50
+total: $18.90</code></pre></figure>
+<h3 id="step-4-convert-a-module">Step 4: convert a module</h3>
+<p>Now <code>report.rs</code>. Rename it to <code>report.rt</code> and rewrite it; the Rust version is
+repeated here so you can compare:</p>
+<figure class="code k-rust"><figcaption><span class="path">src/report.rs (before)</span><span class="lang">Rust</span></figcaption><pre class="numbered"><code class="lang-rust">use crate::pricing::LineItem;
+
+pub fn render(items: &amp;[LineItem], total_cents: u64) -&gt; String {
+    let mut out = String::new();
+    for item in items {
+        out.push_str(&amp;format!("{:&lt;6}{:&gt;4} x {}\n", item.sku, item.qty, money(item.unit_cents)));
+    }
+    out.push_str(&amp;format!("total: {}", money(total_cents)));
+    out
+}
+
+fn money(cents: u64) -&gt; String {
+    format!("${}.{:02}", cents / 100, cents % 100)
+}</code></pre></figure>
+<figure class="code k-rt"><figcaption><span class="path">src/report.rt (after)</span><span class="lang">RT</span></figcaption><pre class="numbered"><code class="lang-rt">use pricing.LineItem
+
+fn render(ref items: list[LineItem], total_cents: u64) -&gt; str {
+    var out: str = ""
+    for item in items {
+        out += "{item.sku:&lt;6}{item.qty:&gt;4} x {money(item.unit_cents)}\n"
+    }
+    out += "total: {money(total_cents)}"
+    out
+}
+
+private fn money(cents: u64) -&gt; str {
+    "${cents / 100}.{cents % 100:02}"
+}
+
+test "money pads the cents" {
+    assert_eq(money(5), "$0.05")
+    assert_eq(money(1890), "$18.90")
+}</code></pre></figure>
+<ul class="notes">
+<li><code>use crate::pricing::LineItem;</code> becomes <code>use pricing.LineItem</code>: paths use
+dots, and modules of your crate need no <code>crate::</code>.</li>
+<li><code>pub</code> is gone: functions are public unless marked <code>private</code>.</li>
+<li><code>items: &amp;[LineItem]</code> becomes <code>ref items: list[LineItem]</code>, and <code>String</code>
+becomes <code>str</code>.</li>
+<li><code>out.push_str(&amp;format!(...))</code> becomes <code>out += &quot;...&quot;</code> with the values written
+inside the string. <code>out</code> is declared as <code>str</code> so <code>+=</code> appends text.</li>
+<li>The test sits next to the code it tests. The Rust test in <code>pricing.rs</code> keeps
+working too.</li>
+</ul>
+<figure class="code k-term"><pre><code class="lang-console">$ rt run
+   Compiling legacy v0.1.0 (/…/legacy/.rt)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.13s
+bolt    40 x $0.25
+nut    100 x $0.05
+hinge    4 x $1.50
+total: $18.90
+$ rt test
+   Compiling legacy v0.1.0 (/…/legacy/.rt)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.14s
+
+running 2 tests
+..
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s</code></pre></figure>
+<p>Same output, and two tests now: the Rust one in <code>pricing.rs</code> and the RT one in
+<code>report.rt</code>. <code>rt emit</code> shows the Rust that <code>report.rt</code> became, next to the
+hand-written version above:</p>
+<figure class="code k-term"><pre><code class="lang-console">$ rt emit src/report.rt
+// Generated by rt from RT source. Edit the .rt file, not this one.
+#[allow(unused_imports)]
+use crate::__rt::{RtDebug as _, RtDisplay as _};
+use crate::pricing::LineItem;
+pub fn render(items: &amp;[LineItem], total_cents: u64) -&gt; String {
+    let mut out: String = "".to_string();
+    for item in items.iter() {
+        out += &amp;format!("{:&lt;6}{:&gt;4} x {}\n", (&amp;&amp;crate::__rt::Show(&amp;item.sku)).rt_fmt(), (&amp;&amp;crate::__rt::Show(&amp;item.qty)).rt_fmt(), money(item.unit_cents.clone()));
+    }
+    out += &amp;format!("total: {}", money(total_cents));
+    out
+}
+fn money(cents: u64) -&gt; String {
+    format!("${}.{:02}", cents / 100, cents % 100)
+}
+
+#[cfg(test)]
+mod rt_tests {
+    #[allow(unused_imports)]
+    use super::*;
+    #[test]
+    fn money_pads_the_cents() -&gt; anyhow::Result&lt;()&gt; {
+        assert_eq!(money(5), "$0.05");
+        assert_eq!(money(1890), "$18.90");
+        Ok(())
+    }
+}</code></pre></figure>
+<p>The project is now mixed: <code>main.rt</code> and <code>report.rt</code> are RT, <code>pricing.rs</code> is
+Rust.</p>
+<figure class="code k-term"><pre><code class="lang-console">$ ls src .rt/src
+src:
+main.rt
+pricing.rs
+report.rt
+
+.rt/src:
+main.rs
+pricing.rs
+report.rs</code></pre></figure>
+<h3 id="how-mixed-crates-work">How mixed crates work</h3>
+<ul>
+<li><code>.rs</code> files in <code>src/</code>, <code>tests/</code>, <code>examples/</code> and <code>benches/</code> are copied into
+<code>.rt/</code> as they are. <code>.rt</code> files are translated to <code>.rs</code> files at the same
+path.</li>
+<li>RT files get their <code>mod</code> lines generated. Rust files declare their own: a
+Rust file with child modules keeps its <code>mod child;</code> lines, exactly as in
+cargo.</li>
+<li>A module comes from one file: <code>report.rs</code> and <code>report.rt</code> side by side is an
+error that asks you to keep one.</li>
+<li>RT code can use anything from Rust files (<code>use pricing.LineItem</code>), and Rust
+code can use anything RT defines; RT items are <code>pub</code> by default.</li>
+<li>RT knows the types it defines. For types defined in Rust, write the
+conversions RT would otherwise add, such as <code>.to_string()</code> for text fields.</li>
+<li>Convert the crate root first. In rt 0.1, RT modules expect a small helper
+that RT puts in the crate root; if the root is still <code>main.rs</code> or <code>lib.rs</code>,
+you may see <code>could not find __rt in the crate root</code>.</li>
+</ul>
+<h3 id="porting-a-workspace">Porting a workspace</h3>
+<p>A workspace ports the same way: <code>rt init</code> at its root converts every
+<code>Cargo.toml</code> it finds, at any depth, and <code>Cargo.lock</code> with them:</p>
+<figure class="code k-term"><pre><code class="lang-console">$ rt init
+  Cargo.toml -&gt; rt.toml
+  services/api/Cargo.toml -&gt; services/api/rt.toml
+  crates/billing/Cargo.toml -&gt; crates/billing/rt.toml
+
+This is now an RT project. Your .rs files build as they are:
+
+    rt build
+
+Convert one file at a time: rename x.rs to x.rt and switch it to RT syntax
+(`rt emit x.rt` shows the Rust it becomes). The old target/ folder can be deleted.
+$ rt run -p api
+   Compiling billing v0.1.0 (/…/platform/.rt/crates/billing)
+   Compiling api v0.1.0 (/…/platform/.rt/services/api)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.25s
+total: 1550</code></pre></figure>
+<p>Path dependencies between members keep working, and all members share one
+<code>rt.lock</code> and one build cache. Port one crate at a time, starting with the
+libraries that others depend on, and run <code>rt test</code> at the workspace root after
+each file. <code>rt add</code> and <code>rt run</code> act on the package of the folder you are in,
+or on the one you pick with <code>-p</code>. See
+<a href="book/microservices.html">Microservices with Workspaces</a>.</p>
+<h3 id="rust-to-rt-cheat-sheet">Rust to RT cheat sheet</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Rust</th>
+<th>RT</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>let mut x = 0;</code></td>
+<td><code>var x = 0</code></td>
+</tr>
+<tr>
+<td><code>i64</code>, <code>f64</code>, <code>String</code>, <code>Vec&lt;T&gt;</code>, <code>HashMap&lt;K, V&gt;</code></td>
+<td><code>int</code>, <code>float</code>, <code>str</code>, <code>list[T]</code>, <code>map[K, V]</code></td>
+</tr>
+<tr>
+<td><code>Option&lt;T&gt;</code>, <code>anyhow::Result&lt;T&gt;</code></td>
+<td><code>T?</code>, <code>T!</code></td>
+</tr>
+<tr>
+<td><code>fn main() -&gt; anyhow::Result&lt;()&gt;</code></td>
+<td><code>fn main() -&gt; !</code></td>
+</tr>
+<tr>
+<td><code>vec![1, 2]</code>, <code>HashMap::from([(k, v)])</code></td>
+<td><code>[1, 2]</code>, <code>{k: v}</code></td>
+</tr>
+<tr>
+<td><code>format!(&quot;{} has {}&quot;, a, b)</code></td>
+<td><code>&quot;{a} has {b}&quot;</code></td>
+</tr>
+<tr>
+<td><code>println!(&quot;{}&quot;, x)</code></td>
+<td><code>print(x)</code></td>
+</tr>
+<tr>
+<td><code>struct P { x: i64 }</code> with methods in <code>impl P { }</code></td>
+<td><code>struct P { x: int }</code> with the methods inside its braces</td>
+</tr>
+<tr>
+<td><code>#[derive(Debug, Clone, PartialEq)]</code></td>
+<td>nothing: added when the fields allow it</td>
+</tr>
+<tr>
+<td><code>#[derive(Serialize)]</code></td>
+<td><code>@derive(Serialize)</code></td>
+</tr>
+<tr>
+<td><code>P { x: 1 }</code>, <code>P::new()</code></td>
+<td><code>P(x: 1)</code>, <code>P.new()</code></td>
+</tr>
+<tr>
+<td><code>&amp;self</code>, <code>&amp;mut self</code>, <code>self</code></td>
+<td><code>self</code>, <code>mut self</code>, <code>own self</code></td>
+</tr>
+<tr>
+<td><code>fn f(x: &amp;T)</code> / <code>f(&amp;x)</code></td>
+<td><code>fn f(ref x: T)</code> / <code>f(ref x)</code></td>
+</tr>
+<tr>
+<td><code>fn f(x: &amp;mut T)</code> / <code>f(&amp;mut x)</code></td>
+<td><code>fn f(mut x: T)</code> / <code>f(mut x)</code></td>
+</tr>
+<tr>
+<td><code>fn f(s: &amp;str)</code></td>
+<td><code>fn f(s: str)</code> (accepts literals and <code>str</code> values)</td>
+</tr>
+<tr>
+<td><code>x.clone()</code> before using <code>x</code> again</td>
+<td>nothing: RT copies, then moves on the last use</td>
+</tr>
+<tr>
+<td><code>Ok(x)</code> at the end of a function</td>
+<td><code>x</code></td>
+</tr>
+<tr>
+<td><code>Err(anyhow!(&quot;bad {}&quot;, n))</code></td>
+<td><code>Err(&quot;bad {n}&quot;)</code> in a <code>T!</code> function</td>
+</tr>
+<tr>
+<td><code>use crate::a::b::C;</code></td>
+<td><code>use a.b.C</code></td>
+</tr>
+<tr>
+<td><code>mod a;</code></td>
+<td>nothing: files are modules</td>
+</tr>
+<tr>
+<td><code>Shape::Circle { r }</code></td>
+<td><code>Shape.Circle(r)</code>, or <code>Circle(r)</code></td>
+</tr>
+<tr>
+<td><code>&amp;&amp;</code>, <code>||</code>, <code>!</code></td>
+<td><code>and</code>, <code>or</code>, <code>not</code> (the Rust forms work too)</td>
+</tr>
+<tr>
+<td><code>#[test] fn adds() { ... }</code></td>
+<td><code>test &quot;adds&quot; { ... }</code></td>
+</tr>
+<tr>
+<td><code>#[tokio::main] async fn main()</code></td>
+<td><code>async fn main()</code></td>
+</tr>
+<tr>
+<td>anything else</td>
+<td>a <code>rust { ... }</code> block, or a <code>.rs</code> file</td>
+</tr>
+</tbody>
+</table></div>
+<p>Here most of the table is in one program:</p>
+<figure class="code k-rt"><figcaption><span></span><span class="lang">RT</span></figcaption><pre><code class="lang-rt">// Common Rust constructs, written in RT.
+struct Account {
+    owner: str
+    balance: int = 0
+
+    fn deposit(mut self, amount: int) -&gt; int! {
+        if amount &lt;= 0 {
+            return Err("deposit must be positive, got {amount}")
+        }
+        self.balance += amount
+        self.balance
+    }
+}
+
+enum Event {
+    Opened(owner: str)
+    Deposited(amount: int)
+    Closed
+}
+
+fn describe(ref event: Event) -&gt; str {
+    match event {
+        Opened(owner) =&gt; "opened by {owner}"
+        Deposited(amount) =&gt; "deposit of {amount}"
+        Closed =&gt; "closed"
+    }
+}
+
+fn find(ref accounts: list[Account], owner: str) -&gt; Account? {
+    accounts.iter().find(|a| a.owner == owner).cloned()
+}
+
+fn add_interest(mut balance: int, percent: int) {
+    balance += balance * percent / 100
+}
+
+fn main() -&gt; ! {
+    var acc = Account(owner: "Ana")
+    acc.deposit(500)?
+    if let Err(e) = acc.deposit(-5) {
+        print("rejected: {e}")
+    }
+    var total = acc.balance
+    add_interest(mut total, 10)
+    print("{acc.owner} has {acc.balance}, {total} with interest")
+
+    let events = [Event.Opened("Ana"), Event.Deposited(500), Event.Closed]
+    for e in events {
+        print(describe(ref e))
+    }
+
+    let accounts = [acc, Account(owner: "Bo", balance: 75)]
+    match find(ref accounts, "Bo") {
+        Some(a) =&gt; print("found {a.owner}")
+        None =&gt; print("no account for Bo")
+    }
+    let big: list[str] = accounts.iter().filter(|a| a.balance &gt; 100).map(|a| a.owner).collect()
+    print("balances over 100: {big}")
+
+    var seen: map[str, int] = {}
+    for name in ["Ana", "Bo", "Ana"] {
+        seen[name] += 1
+    }
+    print("Ana appears {seen["Ana"]} times")
+}</code></pre></figure>
+<figure class="code k-term"><figcaption><span></span><span class="lang">Output</span></figcaption><pre><code class="lang-output">rejected: deposit must be positive, got -5
+Ana has 500, 550 with interest
+opened by Ana
+deposit of 500
+closed
+found Bo
+balances over 100: ["Ana"]
+Ana appears 2 times</code></pre></figure>
+<h3 id="what-to-keep-in-rust">What to keep in Rust</h3>
+<p>Not everything should move. Keep these as <code>.rs</code> files, or in <code>rust { }</code>
+blocks inside an RT file:</p>
+<ul>
+<li>Code built on <code>unsafe</code>, FFI and raw pointers. RT has no <code>unsafe</code>; Rust's
+rules and tools (Miri, sanitizers) apply to it directly.</li>
+<li>Macro definitions: <code>macro_rules!</code> and procedural macros. RT uses macros but
+does not define them.</li>
+<li>Hot loops written around borrowing, where you decided exactly which
+references are taken. RT's copies are predictable, but a function you
+already tuned gains nothing from a rewrite.</li>
+<li>Libraries whose API is built on lifetimes, such as types that hold
+references (<code>Parser&lt;'a&gt;</code>).</li>
+<li>Generated code (protobuf, bindgen, build scripts' output).</li>
+</ul>
+<p>A <code>rust { }</code> block keeps a piece of Rust inside an RT file:</p>
+<figure class="code k-rt"><figcaption><span></span><span class="lang">RT</span></figcaption><pre><code class="lang-rt">rust {
+    macro_rules! square {
+        ($x:expr) =&gt; {
+            $x * $x
+        };
+    }
+}
+
+fn main() {
+    let n = 7
+    print(square!(n))
+}</code></pre></figure>
+<figure class="code k-term"><figcaption><span></span><span class="lang">Output</span></figcaption><pre><code class="lang-output">49</code></pre></figure>
+<p>See <a href="book/ch20-01-rust-blocks.html">Writing Rust Inside RT</a> for more.</p>
+<h3 id="migration-checklist">Migration checklist</h3>
+<ol>
+<li>Start from a clean working tree with passing tests (<code>cargo test</code>).</li>
+<li>Run <code>rt init</code>, then <code>rt build</code> and <code>rt test</code>. Commit.</li>
+<li>Run <code>rt add anyhow</code> if <code>rt.toml</code> does not have it.</li>
+<li>Delete the old <code>target/</code> folder; <code>rt</code> builds in <code>.rt/target/</code>.</li>
+<li>Update scripts, the Dockerfile and CI: <code>cargo build</code> becomes <code>rt build</code>,
+<code>cargo test</code> becomes <code>rt test</code>, and binaries move to
+<code>.rt/target/&lt;profile&gt;/</code>.</li>
+<li>Convert the crate root (<code>main.rs</code> or <code>lib.rs</code>) first.</li>
+<li>Convert one module at a time, leaves first. After each one, run <code>rt test</code>
+and read <code>rt emit</code> for anything surprising. Commit.</li>
+<li>Leave <code>unsafe</code>, macro definitions and tuned hot paths in Rust.</li>
+<li>Compare the release build's speed and size with the original before you
+ship it.</li>
+</ol>
+<h3 id="going-back">Going back</h3>
+<p>Nothing about RT is a one-way door. The <code>.rt/</code> folder is a normal cargo
+project: copy it without its <code>target/</code> folder and you have the whole program
+as Rust, which builds and tests with plain cargo:</p>
+<figure class="code k-term"><pre><code class="lang-console">$ rsync -a --exclude target legacy/.rt/ back/
+$ cd back &amp;&amp; cargo run
+   Compiling anyhow v1.0.105
+   Compiling legacy v0.1.0 (/…/back)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.65s
+     Running `target/debug/legacy`
+bolt    40 x $0.25
+nut    100 x $0.05
+hinge    4 x $1.50
+total: $18.90</code></pre></figure>
+<p>The generated files are readable Rust with a header comment, and the crate
+root carries RT's small formatting helper module. If you never converted any
+file, going back is even shorter: rename <code>rt.toml</code> to <code>Cargo.toml</code> and
+<code>rt.lock</code> to <code>Cargo.lock</code>.</p>
+<h2 id="summary">Summary</h2>
+<ul>
+<li>Install Rust, then <code>rt</code>. <code>rt new</code> starts a program, a library (<code>--lib</code>) or a
+web API (<code>--web</code>).</li>
+<li>You edit <code>.rt</code> files and <code>rt.toml</code>; <code>rt</code> writes the Rust in <code>.rt/</code> and runs
+cargo.</li>
+<li><code>rt check</code>, <code>rt run</code>, <code>rt test</code>, <code>rt build --release</code>, and <code>rt emit</code> to see
+the Rust.</li>
+<li><code>rt init</code> ports a cargo project or workspace in place. Add <code>anyhow</code>, convert
+the crate root, then the modules one at a time.</li>
+<li><code>.rs</code> and <code>.rt</code> files live side by side in one crate. Keep <code>unsafe</code> code and
+macro definitions in Rust.</li>
+<li>The generated <code>.rt/</code> folder is plain cargo, so you can always go back.</li>
+</ul>
+
+  </main>
+</div>
+<footer class="foot">
+  <div class="foot-in">
+    <div>
+      <a class="mark" href="./">RT</a>
+      <p>Rust, without the hard parts.<br>RT 0.1, developed in the open on GitHub.</p>
+    </div>
+    <nav aria-labelledby="f-learn"><h2 id="f-learn">Learn</h2><ul>
+      <li><a href="./book/index.html">The RT book</a></li>
+      <li><a href="./production.html">Build a production service</a></li>
+      <li><a href="./using-rt.html">New projects and porting Rust</a></li>
+      <li><a href="./book/microservices.html">Microservices with workspaces</a></li>
+      <li><a href="./book/reference-cli.html">The rt command</a></li>
+    </ul></nav>
+    <nav aria-labelledby="f-project"><h2 id="f-project">Project</h2><ul>
+      <li><a href="https://github.com/Shivam909058/easy-rust">Source code</a></li>
+      <li><a href="https://github.com/Shivam909058/easy-rust/issues">Issues</a></li>
+      <li><a href="https://github.com/Shivam909058/easy-rust/blob/main/CHANGELOG.md">Changelog</a></li>
+      <li><a href="https://github.com/Shivam909058/easy-rust/tree/main/examples">Examples</a></li>
+    </ul></nav>
+    <nav aria-labelledby="f-contribute"><h2 id="f-contribute">Contribute</h2><ul>
+      <li><a href="https://github.com/Shivam909058/easy-rust/blob/main/CONTRIBUTING.md">Contributing guide</a></li>
+      <li><a href="https://github.com/Shivam909058/easy-rust/blob/main/CODE_OF_CONDUCT.md">Code of conduct</a></li>
+      <li><a href="https://github.com/Shivam909058/easy-rust/blob/main/SECURITY.md">Security policy</a></li>
+      <li><a href="https://github.com/Shivam909058/easy-rust/issues/new/choose">Report a bug</a></li>
+    </ul></nav>
+  </div>
+</footer>
+<script src="./assets/rt.js" defer></script>
+</body>
+</html>

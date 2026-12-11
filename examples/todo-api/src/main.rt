@@ -1,0 +1,50 @@
+// A small JSON API. Run with `rt run`, then: curl localhost:3000/todos
+use axum.{Router, Json}
+use axum.routing.get
+use axum.extract.{Path, State}
+use serde.{Serialize, Deserialize}
+use std.sync.{Arc, Mutex}
+
+@derive(Serialize, Deserialize)
+struct Todo {
+    id: int
+    title: str
+    done: bool = false
+}
+
+@derive(Deserialize)
+struct NewTodo {
+    title: str
+}
+
+struct AppState {
+    todos: Mutex<list[Todo]>
+}
+
+async fn list_todos(State(state): State<Arc<AppState>>) -> Json<list[Todo]> {
+    let todos = state.todos.lock().unwrap()
+    Json(todos.clone())
+}
+
+async fn get_todo(State(state): State<Arc<AppState>>, Path(id): Path<int>) -> Json<Todo?> {
+    let todos = state.todos.lock().unwrap()
+    Json(todos.iter().find(|t| t.id == id).cloned())
+}
+
+async fn create_todo(State(state): State<Arc<AppState>>, Json(input): Json<NewTodo>) -> Json<Todo> {
+    var todos = state.todos.lock().unwrap()
+    let todo = Todo(id: todos.len() as int + 1, title: input.title)
+    todos.push(todo)
+    Json(todo)
+}
+
+async fn main() -> ! {
+    let state = Arc.new(AppState(todos: Mutex.new([])))
+    let app = Router.new()
+        .route("/todos", get(list_todos).post(create_todo))
+        .route("/todos/{{id}}", get(get_todo))   // {{ }} = a literal brace, axum's path syntax
+        .with_state(state)
+    let listener = tokio.net.TcpListener.bind("0.0.0.0:3000").await?
+    print("listening on http://localhost:3000")
+    axum.serve(listener, app).await?
+}

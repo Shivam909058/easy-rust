@@ -1,0 +1,129 @@
+use shapes.{Shape, total_area}
+
+// Structs: fields + methods in one place. Fields with `= value` are optional.
+struct User {
+    name: str
+    age: int
+    email: str?
+    tags: list[str] = []
+
+    fn greet(self) -> str {
+        "Hi, I'm {self.name} and I'm {self.age}"
+    }
+
+    fn birthday(mut self) {
+        self.age += 1
+    }
+
+    fn is_adult(self) -> bool {
+        self.age >= 18
+    }
+}
+
+trait Describe {
+    fn describe(self) -> str
+}
+
+impl Describe for User {
+    fn describe(self) -> str {
+        match self.email {
+            Some(e) => "{self.name} <{e}>"
+            None => "{self.name} (no email)"
+        }
+    }
+}
+
+// `int!` = "returns an int, or an error". Use `?` to pass errors up.
+fn parse_age(text: str) -> int! {
+    let n: int = text.trim().parse()?
+    if n < 0 {
+        return Err("age can't be negative: {n}")
+    }
+    n
+}
+
+// `mut` param: the function changes the caller's list.
+fn add_all(mut nums: list[int], extra: int) {
+    for i in 0..nums.len() {
+        nums[i] += extra
+    }
+}
+
+// `ref` param: read-only view, no copy.
+fn longest(ref words: list[str]) -> str {
+    var best = ""
+    for w in words {
+        if w.len() > best.len() {
+            best = w
+        }
+    }
+    best
+}
+
+fn shout(text: str) -> str {
+    text.to_uppercase() + "!"
+}
+
+fn main() -> ! {
+    // values and strings
+    let language = "RT"
+    var count = 3
+    count += 1
+    print("Hello from {language}, count = {count}")
+
+    // structs: values are copied when you hand them out, so `alice` stays usable
+    var alice = User(name: "Alice", age: 30, email: Some("alice@example.com"))
+    let bob = User("Bob", 17, None, ["new"])
+    let users = [alice, bob]
+    alice.birthday()
+    print(alice.greet())
+    print("{alice.name} is now {alice.age}, adult: {alice.is_adult()}")
+    print("users: {users.len()}, first: {users[0].name}")
+    print(bob.describe())
+    print(users[0].describe())
+
+    // collections
+    var nums = [1, 2, 3]
+    add_all(mut nums, 10)
+    print("nums = {nums}")
+    let doubled: list[int] = nums.iter().map(|n| n * 2).collect()
+    print("doubled = {doubled}")
+    var ages = {"alice": 30, "bob": 17}
+    ages["carol"] = 41
+    ages["bob"] += 1
+    print("bob is {ages["bob"]}, people: {ages.len()}")
+
+    let words = ["pear", "banana", "fig"]
+    print("longest word: {longest(ref words)}")
+    print(shout("done"))
+
+    // enums + match
+    let shapes = [Shape.Circle(1.0), Shape.Rect(2, 3), Shape.Rect(w: 2, h: 2), Shape.Dot]
+    for s in shapes {
+        print("{s.name()}: {s.area():.2}")
+    }
+    print("total area: {total_area(shapes):.2}")
+
+    // errors
+    print("parsed: {parse_age(" 42 ")?}")
+    match parse_age("-5") {
+        Ok(n) => print("unexpected {n}")
+        Err(e) => print("error: {e}")
+    }
+    if let Err(e) = parse_age("abc") {
+        print("error: {e}")
+    }
+
+    // closures capture by value too
+    let greeting = "Welcome"
+    let welcome = |who: str| -> str { "{greeting}, {who}!" }
+    print(welcome("Ana"))
+}
+
+test "parse_age accepts numbers" {
+    assert_eq(parse_age("7")?, 7)
+}
+
+test "parse_age rejects negatives" {
+    assert(parse_age("-1").is_err())
+}

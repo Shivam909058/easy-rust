@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Read the RT book
+    url: https://Shivam909058.github.io/easy-rust/book/
+    about: Most questions are answered in the book, including troubleshooting (Appendix E).
+  - name: Report a security problem
+    url: https://github.com/Shivam909058/easy-rust/security/advisories/new
+    about: Please report vulnerabilities privately, not as public issues.

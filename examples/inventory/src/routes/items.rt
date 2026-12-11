@@ -1,0 +1,40 @@
+use axum.Json
+use axum.extract.{Path, Query, State}
+use axum.http.StatusCode
+use error.AppError
+use models.{Item, NewItem, ItemPatch, Page}
+use state.AppState
+
+async fn list(State(state): State<AppState>, Query(page): Query<Page>) -> Json<list[Item]> {
+    Json(state.store.list(page.limit.min(100), page.offset).await)
+}
+
+async fn fetch(State(state): State<AppState>, Path(id): Path<int>) -> Result<Json<Item>, AppError> {
+    let item = state.store.get(id).await.ok_or(AppError.NotFound(id))?
+    Json(item)
+}
+
+async fn create(State(state): State<AppState>, Json(input): Json<NewItem>) -> Result<(StatusCode, Json<Item>), AppError> {
+    if input.name.trim().is_empty() {
+        return Err(AppError.Invalid("name must not be empty"))
+    }
+    if input.price_cents < 0 or input.stock < 0 {
+        return Err(AppError.Invalid("price and stock can't be negative"))
+    }
+    let item = state.store.insert(input).await
+    tracing.info!(id = item.id, name = %item.name, "item created")
+    (StatusCode.CREATED, Json(item))
+}
+
+async fn update(State(state): State<AppState>, Path(id): Path<int>, Json(patch): Json<ItemPatch>) -> Result<Json<Item>, AppError> {
+    let item = state.store.update(id, patch).await.ok_or(AppError.NotFound(id))?
+    Json(item)
+}
+
+async fn remove(State(state): State<AppState>, Path(id): Path<int>) -> Result<StatusCode, AppError> {
+    if state.store.remove(id).await {
+        StatusCode.NO_CONTENT
+    } else {
+        Err(AppError.NotFound(id))
+    }
+}

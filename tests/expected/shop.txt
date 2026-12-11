@@ -1,0 +1,4 @@
+[users] cus-0007 Asha has $1250.50
+[orders] ord-0001: book, pen = $9.99
+[orders] ord-0002: book, pen = $19.98
+[orders] ord-0003: book, pen = $29.97

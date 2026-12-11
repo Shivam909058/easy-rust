@@ -1,0 +1,14 @@
+/* Program output and input blocks read as a terminal, not as code. */
+pre:has(> code.language-output),
+pre:has(> code.language-stdin) {
+  border-left: 3px solid var(--sidebar-active, #2b79a2);
+}
+code.language-output::before,
+code.language-stdin::before {
+  display: block;
+  margin-bottom: 0.4em;
+  font-size: 0.8em;
+  opacity: 0.6;
+}
+code.language-output::before { content: "Output"; }
+code.language-stdin::before { content: "Input"; }

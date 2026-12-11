@@ -1,0 +1,8 @@
+use axum.Json
+use axum.extract.State
+use serde_json.{json, Value}
+use state.AppState
+
+async fn check(State(state): State<AppState>) -> Json<Value> {
+    Json(json!({"status": "ok", "uptime_secs": state.started.elapsed().as_secs()}))
+}

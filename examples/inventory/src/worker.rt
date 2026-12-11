@@ -1,0 +1,15 @@
+use std.time.Duration
+use state.AppState
+
+// Background job: every `every`, log the items that are running low.
+async fn low_stock_reporter(state: AppState, every: Duration, below: int) {
+    var tick = tokio.time.interval(every)
+    loop {
+        tick.tick().await
+        let low = state.store.low_stock(below).await
+        if not low.is_empty() {
+            let names: list[str] = low.iter().map(|i| i.name).collect()
+            tracing.warn!(count = low.len(), items = ?names, "low stock")
+        }
+    }
+}

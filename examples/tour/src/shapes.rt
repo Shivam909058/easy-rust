@@ -1,0 +1,31 @@
+// Enums carry data. Methods live right inside the enum.
+enum Shape {
+    Circle(radius: float)
+    Rect(w: float, h: float)
+    Dot
+
+    fn area(self) -> float {
+        match self {
+            Circle(r) => 3.14159 * r * r
+            Rect(w, h) => w * h
+            Dot => 0
+        }
+    }
+
+    fn name(self) -> str {
+        match self {
+            Circle(..) => "circle"
+            Rect(w, h) if w == h => "square"
+            Rect(..) => "rectangle"
+            Dot => "dot"
+        }
+    }
+}
+
+fn total_area(shapes: list[Shape]) -> float {
+    var sum = 0.0
+    for s in shapes {
+        sum += s.area()
+    }
+    sum
+}

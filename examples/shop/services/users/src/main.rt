@@ -1,0 +1,13 @@
+use common.{Money, format_money}
+use common.ids.next_id
+
+struct Customer {
+    id: str
+    name: str
+    balance: Money
+}
+
+fn main() {
+    let c = Customer(id: next_id("cus", 7), name: "Asha", balance: Money(cents: 125050))
+    print("[users] {c.id} {c.name} has {format_money(c.balance)}")
+}

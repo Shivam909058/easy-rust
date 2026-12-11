@@ -1,0 +1,68 @@
+use axum.Router
+use axum.body.Body
+use axum.http.{Request, StatusCode}
+use http_body_util.BodyExt
+use serde_json.{json, Value}
+use tower.ServiceExt
+use inventory.routes.router
+use inventory.state.AppState
+
+// Sends one request straight into the app (no network) and returns status + JSON body.
+async fn send(app: Router, method: str, uri: str, body: Value?) -> (StatusCode, Value)! {
+    let payload = match body {
+        Some(v) => v.to_string()
+        None => ""
+    }
+    let req = Request.builder()
+        .method(method.as_str())
+        .uri(uri)
+        .header("content-type", "application/json")
+        .body(Body.from(payload))?
+    let res = app.oneshot(req).await?
+    let status = res.status()
+    let bytes = res.into_body().collect().await?.to_bytes()
+    let json = if bytes.is_empty() { Value.Null } else { serde_json.from_slice(ref bytes)? }
+    (status, json)
+}
+
+async test "create, read, update and delete an item" {
+    let app = router(AppState.new())
+
+    let (status, created) = send(app, "POST", "/items", Some(json!({"name": "bolt", "price_cents": 25}))).await?
+    assert_eq(status, StatusCode.CREATED)
+    assert_eq(created["stock"], 0)
+    let id = created["id"].as_i64().unwrap()
+
+    let (status, fetched) = send(app, "GET", "/items/{id}", None).await?
+    assert_eq(status, StatusCode.OK)
+    assert_eq(fetched["name"], "bolt")
+
+    let (status, patched) = send(app, "PATCH", "/items/{id}", Some(json!({"stock": 7}))).await?
+    assert_eq(status, StatusCode.OK)
+    assert_eq(patched["stock"], 7)
+
+    let (status, _) = send(app, "DELETE", "/items/{id}", None).await?
+    assert_eq(status, StatusCode.NO_CONTENT)
+    let (status, body) = send(app, "GET", "/items/{id}", None).await?
+    assert_eq(status, StatusCode.NOT_FOUND)
+    assert_eq(body["error"], "item {id} not found")
+}
+
+async test "invalid input is rejected with 400" {
+    let app = router(AppState.new())
+    let (status, body) = send(app, "POST", "/items", Some(json!({"name": "  "}))).await?
+    assert_eq(status, StatusCode.BAD_REQUEST)
+    assert_eq(body["error"], "invalid input: name must not be empty")
+}
+
+async test "listing is paginated" {
+    let app = router(AppState.new())
+    for n in 1..=5 {
+        // inside a Rust macro like json!, strings are Rust strings: no {interpolation}
+        let name = "item {n}"
+        send(app, "POST", "/items", Some(json!({"name": name, "stock": n}))).await?
+    }
+    let (_, page) = send(app, "GET", "/items?limit=2&offset=1", None).await?
+    assert_eq(page.as_array().unwrap().len(), 2)
+    assert_eq(page[0]["name"], "item 2")
+}

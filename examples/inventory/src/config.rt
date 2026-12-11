@@ -1,0 +1,19 @@
+use std.time.Duration
+
+// Settings come from environment variables, with defaults for local development.
+struct Config {
+    port: u16
+    report_every: Duration
+    low_stock_below: int
+
+    fn from_env() -> Config! {
+        let port = env_or("PORT", "3000").parse()?
+        let secs: u64 = env_or("REPORT_SECS", "30").parse()?
+        let below = env_or("LOW_STOCK_BELOW", "5").parse()?
+        Config(port: port, report_every: Duration.from_secs(secs), low_stock_below: below)
+    }
+}
+
+private fn env_or(key: str, default: str) -> str {
+    std.env.var(key).unwrap_or(default)
+}

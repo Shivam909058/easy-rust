@@ -1,0 +1,54 @@
+use std.sync.{Arc, RwLock}
+use std.sync.atomic.{AtomicI64, Ordering}
+use models.{Item, NewItem, ItemPatch}
+
+// Thread-safe in-memory storage. A database-backed store (sqlx) would keep the
+// same methods, so handlers don't change.
+struct ItemStore {
+    items: Arc<RwLock<map[int, Item]>>
+    next_id: Arc<AtomicI64>
+
+    fn new() -> ItemStore {
+        ItemStore(items: Arc.new(RwLock.new({})), next_id: Arc.new(AtomicI64.new(1)))
+    }
+
+    async fn insert(self, input: NewItem) -> Item {
+        let id = self.next_id.fetch_add(1, Ordering.SeqCst)
+        let item = Item(id: id, name: input.name, stock: input.stock, price_cents: input.price_cents)
+        self.items.write().unwrap().insert(id, item)
+        item
+    }
+
+    async fn get(self, id: int) -> Item? {
+        self.items.read().unwrap().get(&id).cloned()
+    }
+
+    async fn list(self, limit: int, offset: int) -> list[Item] {
+        var all: list[Item] = self.items.read().unwrap().values().cloned().collect()
+        all.sort_by_key(|i| i.id)
+        all.into_iter().skip(offset as usize).take(limit as usize).collect()
+    }
+
+    async fn update(self, id: int, patch: ItemPatch) -> Item? {
+        var items = self.items.write().unwrap()
+        let item = items.get_mut(&id)?
+        if let Some(name) = patch.name {
+            item.name = name
+        }
+        if let Some(stock) = patch.stock {
+            item.stock = stock
+        }
+        if let Some(price) = patch.price_cents {
+            item.price_cents = price
+        }
+        Some(item.clone())
+    }
+
+    async fn remove(self, id: int) -> bool {
+        self.items.write().unwrap().remove(&id).is_some()
+    }
+
+    async fn low_stock(self, below: int) -> list[Item] {
+        self.items.read().unwrap().values().filter(|i| i.stock < below).cloned().collect()
+    }
+}

@@ -1,0 +1,24 @@
+[book]
+title = "The RT Programming Language"
+authors = ["The RT contributors"]
+language = "en"
+src = "src"
+
+[build]
+# The site is published from site/: the landing pages live there, the book under site/book/.
+build-dir = "../site/book"
+
+[output.html]
+additional-js = ["theme/rt-highlight.js"]
+additional-css = ["theme/rt.css"]
+default-theme = "light"
+preferred-dark-theme = "navy"
+git-repository-url = "https://github.com/Shivam909058/easy-rust"
+edit-url-template = "https://github.com/Shivam909058/easy-rust/edit/main/book/{path}"
+site-url = "/easy-rust/book/"
+
+[output.html.playground]
+runnable = false
+
+[output.html.search]
+enable = true

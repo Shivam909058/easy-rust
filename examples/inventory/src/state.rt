@@ -1,0 +1,12 @@
+use std.time.Instant
+use store.ItemStore
+
+// Shared by every request handler. Cheap to copy: the store lives behind Arcs.
+struct AppState {
+    store: ItemStore
+    started: Instant
+
+    fn new() -> AppState {
+        AppState(store: ItemStore.new(), started: Instant.now())
+    }
+}

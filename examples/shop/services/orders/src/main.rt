@@ -1,0 +1,18 @@
+use common.{Money, format_money}
+use common.ids.next_id
+
+struct Order {
+    id: str
+    items: list[str]
+    total: Money
+}
+
+fn main() -> ! {
+    var orders = []
+    for n in 1..=3 {
+        orders.push(Order(id: next_id("ord", n), items: ["book", "pen"], total: Money(cents: n * 999)))
+    }
+    for o in orders {
+        print("[orders] {o.id}: {o.items.join(", ")} = {format_money(o.total)}")
+    }
+}

@@ -1,0 +1,4 @@
+// Readable ids like "ord-0007".
+fn next_id(prefix: str, n: int) -> str {
+    "{prefix}-{n:04}"
+}

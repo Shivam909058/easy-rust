@@ -1,0 +1,1271 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Building a production service with RT</title>
+<meta name="description" content="Build an HTTP service in RT end to end: configuration, typed errors, shared state, a background worker, logging, graceful shutdown, tests, Docker and CI.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&amp;family=JetBrains+Mono:wght@400;600&amp;display=swap">
+<link rel="stylesheet" href="./assets/site.css">
+</head>
+<body class="doc">
+<a class="skip" href="#main">Skip to content</a>
+<header class="top">
+  <div class="top-in">
+    <a class="mark" href="./">RT</a>
+    <nav aria-label="Site"><ul><li><a href="./book/index.html">Book</a></li><li><a href="./production.html" aria-current="page">Build a service</a></li><li><a href="./using-rt.html">Use RT</a></li><li><a href="https://github.com/Shivam909058/easy-rust">GitHub</a></li></ul></nav>
+  </div>
+</header>
+<div class="doc-wrap">
+  <nav class="toc toc-side" aria-label="On this page">
+    <p class="toc-label">On this page</p>
+    <ol>
+<li><a href="#what-you-are-building">What you are building</a></li>
+<li><a href="#create-the-project">Create the project</a>
+<ol>
+<li><a href="#a-library-and-a-program-srclibrt">A library and a program: <code>src/lib.rt</code></a></li>
+</ol></li>
+<li><a href="#the-files-in-build-order">The files, in build order</a>
+<ol>
+<li><a href="#configuration-srcconfigrt">Configuration: <code>src/config.rt</code></a></li>
+<li><a href="#errors-that-become-http-responses-srcerrorrt">Errors that become HTTP responses: <code>src/error.rt</code></a></li>
+<li><a href="#the-data-model-srcmodelsrt">The data model: <code>src/models.rt</code></a></li>
+<li><a href="#the-store-srcstorert">The store: <code>src/store.rt</code></a></li>
+<li><a href="#shared-state-srcstatert">Shared state: <code>src/state.rt</code></a></li>
+<li><a href="#handlers-srcrouteshealthrt-and-srcroutesitemsrt">Handlers: <code>src/routes/health.rt</code> and <code>src/routes/items.rt</code></a></li>
+<li><a href="#the-router-srcroutesrt">The router: <code>src/routes.rt</code></a></li>
+<li><a href="#the-background-worker-srcworkerrt">The background worker: <code>src/worker.rt</code></a></li>
+<li><a href="#startup-logging-and-graceful-shutdown-srcmainrt">Startup, logging and graceful shutdown: <code>src/main.rt</code></a></li>
+</ol></li>
+<li><a href="#run-it">Run it</a></li>
+<li><a href="#logging-with-rust_log">Logging with <code>RUST_LOG</code></a></li>
+<li><a href="#configuration">Configuration</a></li>
+<li><a href="#test-it">Test it</a></li>
+<li><a href="#what-rt-decided-for-you">What RT decided for you</a></li>
+<li><a href="#what-to-watch-in-production">What to watch in production</a></li>
+<li><a href="#build-a-release-binary">Build a release binary</a></li>
+<li><a href="#ship-it-in-a-container">Ship it in a container</a></li>
+<li><a href="#continuous-integration">Continuous integration</a></li>
+<li><a href="#growing-into-several-services">Growing into several services</a></li>
+<li><a href="#summary">Summary</a></li>
+</ol>
+  </nav>
+  <main id="main" class="prose">
+    <details class="toc toc-top"><summary>On this page</summary>
+    <ol>
+<li><a href="#what-you-are-building">What you are building</a></li>
+<li><a href="#create-the-project">Create the project</a>
+<ol>
+<li><a href="#a-library-and-a-program-srclibrt">A library and a program: <code>src/lib.rt</code></a></li>
+</ol></li>
+<li><a href="#the-files-in-build-order">The files, in build order</a>
+<ol>
+<li><a href="#configuration-srcconfigrt">Configuration: <code>src/config.rt</code></a></li>
+<li><a href="#errors-that-become-http-responses-srcerrorrt">Errors that become HTTP responses: <code>src/error.rt</code></a></li>
+<li><a href="#the-data-model-srcmodelsrt">The data model: <code>src/models.rt</code></a></li>
+<li><a href="#the-store-srcstorert">The store: <code>src/store.rt</code></a></li>
+<li><a href="#shared-state-srcstatert">Shared state: <code>src/state.rt</code></a></li>
+<li><a href="#handlers-srcrouteshealthrt-and-srcroutesitemsrt">Handlers: <code>src/routes/health.rt</code> and <code>src/routes/items.rt</code></a></li>
+<li><a href="#the-router-srcroutesrt">The router: <code>src/routes.rt</code></a></li>
+<li><a href="#the-background-worker-srcworkerrt">The background worker: <code>src/worker.rt</code></a></li>
+<li><a href="#startup-logging-and-graceful-shutdown-srcmainrt">Startup, logging and graceful shutdown: <code>src/main.rt</code></a></li>
+</ol></li>
+<li><a href="#run-it">Run it</a></li>
+<li><a href="#logging-with-rust_log">Logging with <code>RUST_LOG</code></a></li>
+<li><a href="#configuration">Configuration</a></li>
+<li><a href="#test-it">Test it</a></li>
+<li><a href="#what-rt-decided-for-you">What RT decided for you</a></li>
+<li><a href="#what-to-watch-in-production">What to watch in production</a></li>
+<li><a href="#build-a-release-binary">Build a release binary</a></li>
+<li><a href="#ship-it-in-a-container">Ship it in a container</a></li>
+<li><a href="#continuous-integration">Continuous integration</a></li>
+<li><a href="#growing-into-several-services">Growing into several services</a></li>
+<li><a href="#summary">Summary</a></li>
+</ol>
+    </details>
+<h1 id="building-a-production-service">Building a Production Service</h1>
+<p>In this chapter you build <code>inventory</code>, a JSON HTTP service that tracks items in
+stock, and you give it everything a service needs before it meets real
+traffic: configuration from the environment, typed errors that become proper
+HTTP responses, shared state, a background job, structured logs, graceful
+shutdown, integration tests, a release binary, a container image and CI.</p>
+<p>The finished project is in
+<a href="https://github.com/Shivam909058/easy-rust/tree/main/examples/inventory"><code>examples/inventory</code></a>.
+Every file is shown here in full, in the order you would write it, followed by
+notes on what it does and why. Every command and output in this chapter comes
+from a real run.</p>
+<h2 id="what-you-are-building">What you are building</h2>
+<p>The API has six endpoints:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Method and path</th>
+<th>Does</th>
+<th>Success</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>GET /health</code></td>
+<td>Reports that the service is up, and for how long</td>
+<td><code>200</code></td>
+</tr>
+<tr>
+<td><code>GET /items?limit=20&amp;offset=0</code></td>
+<td>Lists items, ordered by id, one page at a time</td>
+<td><code>200</code></td>
+</tr>
+<tr>
+<td><code>POST /items</code></td>
+<td>Creates an item from a JSON body</td>
+<td><code>201</code></td>
+</tr>
+<tr>
+<td><code>GET /items/{id}</code></td>
+<td>Reads one item</td>
+<td><code>200</code></td>
+</tr>
+<tr>
+<td><code>PATCH /items/{id}</code></td>
+<td>Changes only the fields you send</td>
+<td><code>200</code></td>
+</tr>
+<tr>
+<td><code>DELETE /items/{id}</code></td>
+<td>Deletes an item</td>
+<td><code>204</code></td>
+</tr>
+</tbody>
+</table></div>
+<p>A request flows through a few small pieces, and a background worker runs next
+to them:</p>
+<figure class="diagram">
+<svg viewBox="0 0 960 480" role="img" aria-labelledby="arch-t arch-d" xmlns="http://www.w3.org/2000/svg">
+  <title id="arch-t">How the inventory service fits together</title>
+  <desc id="arch-d">An HTTP request passes through TraceLayer and the Router to a handler, which uses the ItemStore. Handlers answer with JSON; failures go through AppError, which turns them into a status code and a JSON body. AppState holds the store; the router and a background worker each hold a copy, and the worker checks for low stock every REPORT_SECS seconds. At startup, main.rt reads the configuration from environment variables, sets up logging, creates AppState, spawns the worker and serves until Ctrl+C.</desc>
+  <defs>
+    <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path class="dg-head" d="M0,1 L10,5 L0,9 z"/></marker>
+    <marker id="ah-err" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path class="dg-head-err" d="M0,1 L10,5 L0,9 z"/></marker>
+  </defs>
+
+  <rect class="dg-zone" x="195" y="22" width="757" height="452" rx="6"/>
+  <text class="dg-lbl" x="940" y="462" text-anchor="end">inventory: one process</text>
+
+  <!-- responses: Ok becomes JSON, Err goes through AppError -->
+  <path class="dg-err" d="M660,108 V60 H573" marker-end="url(#ah-err)"/>
+  <path class="dg-err" d="M400,60 H90 V106" marker-end="url(#ah-err)"/>
+  <rect class="dg-errbox" x="400" y="38" width="170" height="44" rx="4"/>
+  <text class="dg-t" x="414" y="66">AppError</text>
+  <text class="dg-s" x="496" y="65">error.rt</text>
+  <text class="dg-lbl-err" x="617" y="52" text-anchor="middle">Ok / Err</text>
+  <text class="dg-lbl-err" x="290" y="52" text-anchor="middle">status + JSON body</text>
+
+  <!-- request path -->
+  <rect class="dg-ext" x="10" y="110" width="160" height="74" rx="4"/>
+  <text class="dg-t" x="24" y="140">HTTP client</text>
+  <text class="dg-s" x="24" y="162">curl, apps</text>
+
+  <rect class="dg-box" x="215" y="110" width="150" height="74" rx="4"/>
+  <text class="dg-t" x="229" y="140">TraceLayer</text>
+  <text class="dg-s" x="229" y="162">logs requests</text>
+
+  <rect class="dg-box" x="395" y="110" width="150" height="74" rx="4"/>
+  <text class="dg-t" x="409" y="140">Router</text>
+  <text class="dg-s" x="409" y="162">routes.rt</text>
+
+  <rect class="dg-box" x="575" y="110" width="170" height="74" rx="4"/>
+  <text class="dg-t" x="589" y="140">Handlers</text>
+  <text class="dg-s" x="589" y="160">routes/items.rt</text>
+  <text class="dg-s" x="589" y="176">routes/health.rt</text>
+
+  <rect class="dg-box" x="775" y="110" width="170" height="74" rx="4"/>
+  <text class="dg-t" x="789" y="140">ItemStore</text>
+  <text class="dg-s" x="789" y="160">store.rt</text>
+  <text class="dg-s" x="789" y="176">Arc&lt;RwLock&lt;map&gt;&gt;</text>
+
+  <path class="dg-line" d="M170,147 H213" marker-end="url(#ah)"/>
+  <path class="dg-line" d="M365,147 H393" marker-end="url(#ah)"/>
+  <path class="dg-line" d="M545,147 H573" marker-end="url(#ah)"/>
+  <path class="dg-line" d="M745,147 H773" marker-end="url(#ah)"/>
+
+  <!-- shared state and the worker -->
+  <rect class="dg-box" x="395" y="250" width="150" height="64" rx="4"/>
+  <text class="dg-t" x="409" y="278">AppState</text>
+  <text class="dg-s" x="409" y="299">state.rt</text>
+
+  <rect class="dg-box" x="775" y="250" width="170" height="74" rx="4"/>
+  <text class="dg-t" x="789" y="278">Worker</text>
+  <text class="dg-s" x="789" y="298">worker.rt</text>
+  <text class="dg-s" x="789" y="314">every REPORT_SECS</text>
+
+  <path class="dg-line" d="M470,250 V186" marker-end="url(#ah)"/>
+  <text class="dg-lbl" x="480" y="224">router(state)</text>
+  <path class="dg-line" d="M545,282 H773" marker-end="url(#ah)"/>
+  <text class="dg-lbl" x="659" y="274" text-anchor="middle">a copy of the state</text>
+  <path class="dg-line" d="M860,250 V186" marker-end="url(#ah)"/>
+  <text class="dg-lbl" x="870" y="224">low_stock()</text>
+
+  <!-- startup -->
+  <rect class="dg-ext" x="10" y="370" width="160" height="90" rx="4"/>
+  <text class="dg-t" x="24" y="398">Environment</text>
+  <text class="dg-s" x="24" y="418">PORT, REPORT_SECS,</text>
+  <text class="dg-s" x="24" y="434">LOW_STOCK_BELOW,</text>
+  <text class="dg-s" x="24" y="450">RUST_LOG</text>
+
+  <rect class="dg-box" x="215" y="378" width="150" height="64" rx="4"/>
+  <text class="dg-t" x="229" y="406">Config</text>
+  <text class="dg-s" x="229" y="427">config.rt</text>
+
+  <rect class="dg-box" x="395" y="370" width="370" height="80" rx="4"/>
+  <text class="dg-t" x="409" y="398">main.rt</text>
+  <text class="dg-s" x="409" y="418">logging, config, AppState, the worker,</text>
+  <text class="dg-s" x="409" y="434">serve until Ctrl+C, then shut down</text>
+
+  <path class="dg-line" d="M170,410 H213" marker-end="url(#ah)"/>
+  <path class="dg-line" d="M365,410 H393" marker-end="url(#ah)"/>
+  <path class="dg-line" d="M470,370 V316" marker-end="url(#ah)"/>
+  <text class="dg-lbl" x="480" y="348">creates</text>
+  <path class="dg-line" d="M765,410 H860 V326" marker-end="url(#ah)"/>
+  <text class="dg-lbl" x="870" y="372">tokio.spawn</text>
+</svg>
+<figcaption>Solid boxes are files of the service; dashed boxes are outside it. Every part logs through <code>tracing</code> to standard output, filtered by <code>RUST_LOG</code>.</figcaption>
+</figure>
+<p>Each box is one file:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>File</th>
+<th>Job</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>src/config.rt</code></td>
+<td>Reads settings from environment variables</td>
+</tr>
+<tr>
+<td><code>src/error.rt</code></td>
+<td><code>AppError</code>: every way a request can fail, and the HTTP status it becomes</td>
+</tr>
+<tr>
+<td><code>src/models.rt</code></td>
+<td><code>Item</code> and the shapes of request bodies and query strings</td>
+</tr>
+<tr>
+<td><code>src/store.rt</code></td>
+<td><code>ItemStore</code>: thread-safe storage behind a small API</td>
+</tr>
+<tr>
+<td><code>src/state.rt</code></td>
+<td><code>AppState</code>: what every handler can reach</td>
+</tr>
+<tr>
+<td><code>src/routes/health.rt</code>, <code>src/routes/items.rt</code></td>
+<td>The handlers</td>
+</tr>
+<tr>
+<td><code>src/routes.rt</code></td>
+<td>The router: which URL goes to which handler</td>
+</tr>
+<tr>
+<td><code>src/worker.rt</code></td>
+<td>A background job that reports low stock</td>
+</tr>
+<tr>
+<td><code>src/lib.rt</code></td>
+<td>Makes the service a library, so tests can call it</td>
+</tr>
+<tr>
+<td><code>src/main.rt</code></td>
+<td>Starts everything and shuts it down cleanly</td>
+</tr>
+<tr>
+<td><code>tests/api.rt</code></td>
+<td>HTTP tests that call the router without a network</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="create-the-project">Create the project</h2>
+<p>Start from the web template. It gives you a JSON API with axum, tokio and
+serde that already runs:</p>
+<figure class="code k-term"><pre><code class="lang-console">$ rt new inventory --web
+Created RT project `inventory`
+
+    cd inventory
+    rt run
+
+$ cd inventory</code></pre></figure>
+<p>Then add the crates a production service needs. <code>rt add</code> takes the same
+options as <code>cargo add</code>; each command picks the newest compatible version,
+writes it to <code>rt.toml</code> and updates <code>rt.lock</code>:</p>
+<figure class="code k-term"><pre><code class="lang-console">$ rt add thiserror
+$ rt add tracing
+$ rt add tracing-subscriber --features env-filter
+$ rt add tower-http --features trace
+$ rt add --dev http-body-util
+$ rt add --dev tower --features util</code></pre></figure>
+<p><code>thiserror</code> derives error types, <code>tracing</code> and <code>tracing-subscriber</code> give you
+structured logs, and <code>tower-http</code> logs every request. The two <code>--dev</code> crates
+are only used by the tests. The example's manifest pins exact versions:</p>
+<figure class="code k-conf"><figcaption><span class="path">rt.toml</span><span class="lang">TOML</span></figcaption><pre class="numbered"><code class="lang-toml">[package]
+name = "inventory"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+anyhow = "1.0.105"
+axum = "0.8.9"
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.157"
+thiserror = "2.0.21"
+tokio = { version = "1.54.1", features = ["full"] }
+tower-http = { version = "0.7.1", features = ["trace"] }
+tracing = "0.1.44"
+tracing-subscriber = { version = "0.3.23", features = ["env-filter"] }
+
+[dev-dependencies]
+http-body-util = "0.1.5"
+tower = { version = "0.5.3", features = ["util"] }</code></pre></figure>
+<p>Commit <code>rt.toml</code> and <code>rt.lock</code>. The hidden <code>.rt/</code> folder, where <code>rt</code> writes the
+generated Rust and the build output, is already listed in <code>.gitignore</code>.</p>
+<p>The service is configured with environment variables. Commit an example file
+with every variable and a safe default, and keep real values out of git:</p>
+<figure class="code k-term"><figcaption><span class="path">.env.example</span></figcaption><pre><code class="lang-text">PORT=3000
+REPORT_SECS=30
+LOW_STOCK_BELOW=5
+RUST_LOG=info</code></pre></figure>
+<p>The finished project looks like this:</p>
+<figure class="code k-term"><pre><code class="lang-text">inventory/
+├── rt.toml
+├── rt.lock
+├── .env.example
+├── src/
+│   ├── lib.rt            the service, as a library
+│   ├── main.rt           the program that starts it
+│   ├── config.rt
+│   ├── error.rt
+│   ├── models.rt
+│   ├── store.rt
+│   ├── state.rt
+│   ├── routes.rt
+│   ├── routes/
+│   │   ├── health.rt
+│   │   └── items.rt
+│   └── worker.rt
+└── tests/
+    └── api.rt</code></pre></figure>
+<h3 id="a-library-and-a-program-srclibrt">A library and a program: <code>src/lib.rt</code></h3>
+<p>Replace the template's <code>src/main.rt</code> (you rewrite it at the end) and create
+<code>src/lib.rt</code>:</p>
+<figure class="code k-rt"><figcaption><span class="path">src/lib.rt</span><span class="lang">RT</span></figcaption><pre class="numbered"><code class="lang-rt">// The inventory service as a library: `main.rt` starts it, `tests/` call it directly.
+// Every file in src/ is a module of this library; nothing needs to be declared.</code></pre></figure>
+<ul class="notes">
+<li>A file with only comments is enough. Because <code>src/lib.rt</code> exists, every other
+file in <code>src/</code> becomes a module of the library <code>inventory</code>, and <code>rt</code>
+generates the <code>pub mod</code> lines.</li>
+<li><code>src/main.rt</code> stays a small program that uses the library, and
+<code>tests/api.rt</code> uses the same library. That is what lets the tests call the
+real router without starting a server.</li>
+</ul>
+<h2 id="the-files-in-build-order">The files, in build order</h2>
+<p>Each file below only uses files that come before it, so you can write them in
+this order and run <code>rt check</code> after each one.</p>
+<h3 id="configuration-srcconfigrt">Configuration: <code>src/config.rt</code></h3>
+<figure class="code k-rt"><figcaption><span class="path">src/config.rt</span><span class="lang">RT</span></figcaption><pre class="numbered"><code class="lang-rt">use std.time.Duration
+
+// Settings come from environment variables, with defaults for local development.
+struct Config {
+    port: u16
+    report_every: Duration
+    low_stock_below: int
+
+    fn from_env() -&gt; Config! {
+        let port = env_or("PORT", "3000").parse()?
+        let secs: u64 = env_or("REPORT_SECS", "30").parse()?
+        let below = env_or("LOW_STOCK_BELOW", "5").parse()?
+        Config(port: port, report_every: Duration.from_secs(secs), low_stock_below: below)
+    }
+}
+
+private fn env_or(key: str, default: str) -&gt; str {
+    std.env.var(key).unwrap_or(default)
+}</code></pre></figure>
+<ul class="notes">
+<li><code>fn from_env() -&gt; Config!</code> has no <code>self</code>, so it is called on the type:
+<code>Config.from_env()</code>. <code>Config!</code> means &quot;a <code>Config</code>, or an error&quot;; you return
+the plain value and RT wraps it as a success.</li>
+<li><code>.parse()?</code> converts text into the field's type and passes any error up. The
+type comes from where the value goes: <code>port</code> is a <code>u16</code> because the field
+is, <code>secs</code> is a <code>u64</code> because it says so.</li>
+<li>A missing variable falls back to its default, but a wrong one stops the
+service at startup with a clear error, before it accepts any traffic. You
+see that error later in this chapter.</li>
+<li><code>private fn env_or</code> is only visible inside this file. Everything else is
+public by default.</li>
+</ul>
+<h3 id="errors-that-become-http-responses-srcerrorrt">Errors that become HTTP responses: <code>src/error.rt</code></h3>
+<figure class="code k-rt"><figcaption><span class="path">src/error.rt</span><span class="lang">RT</span></figcaption><pre class="numbered"><code class="lang-rt">use axum.Json
+use axum.http.StatusCode
+use axum.response.{IntoResponse, Response}
+use serde_json.json
+
+// Every way a request can fail, and the HTTP status it becomes.
+@derive(thiserror.Error)
+enum AppError {
+    @error("item {0} not found")
+    NotFound(int)
+    @error("invalid input: {0}")
+    Invalid(str)
+    @error(transparent)
+    Internal(anyhow.Error)
+}
+
+impl From&lt;anyhow.Error&gt; for AppError {
+    fn from(e: anyhow.Error) -&gt; AppError {
+        Internal(e)
+    }
+}
+
+impl IntoResponse for AppError {
+    fn into_response(own self) -&gt; Response {
+        let status = match self {
+            NotFound(_) =&gt; StatusCode.NOT_FOUND
+            Invalid(_) =&gt; StatusCode.BAD_REQUEST
+            Internal(_) =&gt; StatusCode.INTERNAL_SERVER_ERROR
+        }
+        if status.is_server_error() {
+            tracing.error!(error = %self, "request failed")
+        }
+        (status, Json(json!({"error": self.to_string()}))).into_response()
+    }
+}</code></pre></figure>
+<ul class="notes">
+<li><code>AppError</code> lists every way a request can fail. <code>@derive(thiserror.Error)</code>
+writes the <code>Display</code> and <code>std::error::Error</code> code for it; each <code>@error(...)</code>
+is the message. Inside attributes the text is Rust, so <code>{0}</code> means &quot;the
+first field&quot;, not RT interpolation.</li>
+<li><code>impl From&lt;anyhow.Error&gt; for AppError</code> lets a handler use <code>?</code> on any
+<code>anyhow</code> error: it becomes <code>Internal</code> and a <code>500</code>.</li>
+<li><code>impl IntoResponse</code> is the one place that decides what a failure looks like
+on the wire: a status code and a JSON body <code>{&quot;error&quot;: &quot;...&quot;}</code>. axum calls it
+whenever a handler returns <code>Err(AppError...)</code>.</li>
+<li><code>own self</code> takes the error by value, as axum's trait requires. The <code>match</code>
+has no bindings (<code>NotFound(_)</code>), so RT reads <code>self</code> in place instead of
+copying it.</li>
+<li>Only server errors are logged as errors. A <code>404</code> is the client's problem,
+not yours, and should not page anyone.</li>
+</ul>
+<h3 id="the-data-model-srcmodelsrt">The data model: <code>src/models.rt</code></h3>
+<figure class="code k-rt"><figcaption><span class="path">src/models.rt</span><span class="lang">RT</span></figcaption><pre class="numbered"><code class="lang-rt">use serde.{Serialize, Deserialize}
+
+@derive(Serialize, Deserialize)
+struct Item {
+    id: int
+    name: str
+    stock: int
+    price_cents: int
+}
+
+// Body of POST /items. Fields with a default may be left out of the JSON.
+@derive(Deserialize)
+struct NewItem {
+    name: str
+    stock: int = 0
+    price_cents: int = 0
+}
+
+// Body of PATCH /items/{id}: only the fields you send are changed.
+@derive(Deserialize)
+struct ItemPatch {
+    name: str?
+    stock: int?
+    price_cents: int?
+}
+
+// Query string of GET /items?limit=..&amp;offset=..
+@derive(Deserialize)
+struct Page {
+    limit: int = 20
+    offset: int = 0
+}</code></pre></figure>
+<ul class="notes">
+<li><code>@derive(Serialize, Deserialize)</code> comes from serde. RT adds <code>Debug</code>,
+<code>Clone</code> and <code>PartialEq</code> on its own, so the derives you write are only the
+extra ones.</li>
+<li>In a struct that derives <code>Deserialize</code>, a field with <code>= default</code> may be
+left out of the JSON. <code>POST /items</code> with only a name gets <code>stock: 0</code> and
+<code>price_cents: 0</code>.</li>
+<li><code>T?</code> fields are optional and default to <code>None</code>. That is exactly what a
+<code>PATCH</code> body needs: send <code>{&quot;stock&quot;: 7}</code> and only <code>stock</code> changes.</li>
+<li><code>Page</code> is filled from the query string the same way, so <code>GET /items</code>
+without parameters means <code>limit=20&amp;offset=0</code>.</li>
+<li>Money is kept as whole cents in an <code>int</code>, never as a <code>float</code>.</li>
+</ul>
+<h3 id="the-store-srcstorert">The store: <code>src/store.rt</code></h3>
+<figure class="code k-rt"><figcaption><span class="path">src/store.rt</span><span class="lang">RT</span></figcaption><pre class="numbered"><code class="lang-rt">use std.sync.{Arc, RwLock}
+use std.sync.atomic.{AtomicI64, Ordering}
+use models.{Item, NewItem, ItemPatch}
+
+// Thread-safe in-memory storage. A database-backed store (sqlx) would keep the
+// same methods, so handlers don't change.
+struct ItemStore {
+    items: Arc&lt;RwLock&lt;map[int, Item]&gt;&gt;
+    next_id: Arc&lt;AtomicI64&gt;
+
+    fn new() -&gt; ItemStore {
+        ItemStore(items: Arc.new(RwLock.new({})), next_id: Arc.new(AtomicI64.new(1)))
+    }
+
+    async fn insert(self, input: NewItem) -&gt; Item {
+        let id = self.next_id.fetch_add(1, Ordering.SeqCst)
+        let item = Item(id: id, name: input.name, stock: input.stock, price_cents: input.price_cents)
+        self.items.write().unwrap().insert(id, item)
+        item
+    }
+
+    async fn get(self, id: int) -&gt; Item? {
+        self.items.read().unwrap().get(&amp;id).cloned()
+    }
+
+    async fn list(self, limit: int, offset: int) -&gt; list[Item] {
+        var all: list[Item] = self.items.read().unwrap().values().cloned().collect()
+        all.sort_by_key(|i| i.id)
+        all.into_iter().skip(offset as usize).take(limit as usize).collect()
+    }
+
+    async fn update(self, id: int, patch: ItemPatch) -&gt; Item? {
+        var items = self.items.write().unwrap()
+        let item = items.get_mut(&amp;id)?
+        if let Some(name) = patch.name {
+            item.name = name
+        }
+        if let Some(stock) = patch.stock {
+            item.stock = stock
+        }
+        if let Some(price) = patch.price_cents {
+            item.price_cents = price
+        }
+        Some(item.clone())
+    }
+
+    async fn remove(self, id: int) -&gt; bool {
+        self.items.write().unwrap().remove(&amp;id).is_some()
+    }
+
+    async fn low_stock(self, below: int) -&gt; list[Item] {
+        self.items.read().unwrap().values().filter(|i| i.stock &lt; below).cloned().collect()
+    }
+}</code></pre></figure>
+<ul class="notes">
+<li>The items live in a <code>map[int, Item]</code> behind a <code>RwLock</code>: many requests can
+read at once, one can write. <code>Arc</code> lets every copy of the store point at the
+same map, and <code>AtomicI64</code> hands out ids without taking the lock.</li>
+<li>The methods are <code>async fn</code> even though they don't wait on anything yet.
+When you replace the map with a database (sqlx, for example), the methods
+keep their signatures and no handler changes.</li>
+<li>Each lock is taken and released inside one synchronous step. Nothing is
+awaited while a lock is held, which matters (see
+<a href="#what-to-watch-in-production">what to watch in production</a>).</li>
+<li><code>self.items.write().unwrap()</code> panics if another thread panicked while
+holding the lock. That is the usual choice for an in-memory store: the data
+may be half-written, and failing loudly is safer than serving it.</li>
+<li><code>update</code> returns <code>Item?</code>. Inside it, <code>items.get_mut(&amp;id)?</code> stops early with
+<code>None</code> when the item does not exist; the handler turns that into a <code>404</code>.</li>
+</ul>
+<h3 id="shared-state-srcstatert">Shared state: <code>src/state.rt</code></h3>
+<figure class="code k-rt"><figcaption><span class="path">src/state.rt</span><span class="lang">RT</span></figcaption><pre class="numbered"><code class="lang-rt">use std.time.Instant
+use store.ItemStore
+
+// Shared by every request handler. Cheap to copy: the store lives behind Arcs.
+struct AppState {
+    store: ItemStore
+    started: Instant
+
+    fn new() -&gt; AppState {
+        AppState(store: ItemStore.new(), started: Instant.now())
+    }
+}</code></pre></figure>
+<ul class="notes">
+<li>axum gives every handler its own copy of the state, so the state must be
+cheap to copy. <code>AppState</code> holds the store (two <code>Arc</code>s) and a start time.
+Copying it copies two pointers, never the items.</li>
+<li>RT derives <code>Clone</code> for <code>AppState</code> and <code>ItemStore</code> because all their fields
+can be cloned. It leaves out <code>PartialEq</code>, because a <code>RwLock</code> cannot be
+compared.</li>
+</ul>
+<h3 id="handlers-srcrouteshealthrt-and-srcroutesitemsrt">Handlers: <code>src/routes/health.rt</code> and <code>src/routes/items.rt</code></h3>
+<p>A handler is an <code>async fn</code> whose parameters say what it needs from the request
+(axum calls them extractors) and whose return type says what it sends back.</p>
+<figure class="code k-rt"><figcaption><span class="path">src/routes/health.rt</span><span class="lang">RT</span></figcaption><pre class="numbered"><code class="lang-rt">use axum.Json
+use axum.extract.State
+use serde_json.{json, Value}
+use state.AppState
+
+async fn check(State(state): State&lt;AppState&gt;) -&gt; Json&lt;Value&gt; {
+    Json(json!({"status": "ok", "uptime_secs": state.started.elapsed().as_secs()}))
+}</code></pre></figure>
+<ul class="notes">
+<li><code>State(state): State&lt;AppState&gt;</code> destructures the extractor right in the
+parameter list.</li>
+<li><code>json!</code> is a Rust macro, so its contents are Rust. It is the quickest way to
+return a small JSON object without declaring a struct.</li>
+</ul>
+<figure class="code k-rt"><figcaption><span class="path">src/routes/items.rt</span><span class="lang">RT</span></figcaption><pre class="numbered"><code class="lang-rt">use axum.Json
+use axum.extract.{Path, Query, State}
+use axum.http.StatusCode
+use error.AppError
+use models.{Item, NewItem, ItemPatch, Page}
+use state.AppState
+
+async fn list(State(state): State&lt;AppState&gt;, Query(page): Query&lt;Page&gt;) -&gt; Json&lt;list[Item]&gt; {
+    Json(state.store.list(page.limit.min(100), page.offset).await)
+}
+
+async fn fetch(State(state): State&lt;AppState&gt;, Path(id): Path&lt;int&gt;) -&gt; Result&lt;Json&lt;Item&gt;, AppError&gt; {
+    let item = state.store.get(id).await.ok_or(AppError.NotFound(id))?
+    Json(item)
+}
+
+async fn create(State(state): State&lt;AppState&gt;, Json(input): Json&lt;NewItem&gt;) -&gt; Result&lt;(StatusCode, Json&lt;Item&gt;), AppError&gt; {
+    if input.name.trim().is_empty() {
+        return Err(AppError.Invalid("name must not be empty"))
+    }
+    if input.price_cents &lt; 0 or input.stock &lt; 0 {
+        return Err(AppError.Invalid("price and stock can't be negative"))
+    }
+    let item = state.store.insert(input).await
+    tracing.info!(id = item.id, name = %item.name, "item created")
+    (StatusCode.CREATED, Json(item))
+}
+
+async fn update(State(state): State&lt;AppState&gt;, Path(id): Path&lt;int&gt;, Json(patch): Json&lt;ItemPatch&gt;) -&gt; Result&lt;Json&lt;Item&gt;, AppError&gt; {
+    let item = state.store.update(id, patch).await.ok_or(AppError.NotFound(id))?
+    Json(item)
+}
+
+async fn remove(State(state): State&lt;AppState&gt;, Path(id): Path&lt;int&gt;) -&gt; Result&lt;StatusCode, AppError&gt; {
+    if state.store.remove(id).await {
+        StatusCode.NO_CONTENT
+    } else {
+        Err(AppError.NotFound(id))
+    }
+}</code></pre></figure>
+<ul class="notes">
+<li>Handlers that can fail return <code>Result&lt;T, AppError&gt;</code>. As with <code>T!</code>, you
+return the plain value (<code>Json(item)</code>) and RT wraps it in <code>Ok</code>. A failure is
+written out: <code>Err(AppError.Invalid(&quot;...&quot;))</code>.</li>
+<li><code>.ok_or(AppError.NotFound(id))?</code> turns &quot;no such item&quot; into the error and
+returns it. axum then calls <code>AppError.into_response()</code>.</li>
+<li><code>create</code> answers <code>201 Created</code> by returning a <code>(StatusCode, Json&lt;Item&gt;)</code>
+pair. <code>remove</code> returns only a status, <code>204 No Content</code>.</li>
+<li>Validation happens before anything is stored. Messages are written for the
+client: they say what is wrong with the input.</li>
+<li><code>page.limit.min(100)</code> caps the page size, so one request cannot ask for the
+whole table.</li>
+<li><code>tracing.info!(id = item.id, name = %item.name, &quot;item created&quot;)</code> logs
+structured fields: <code>%</code> formats with <code>Display</code>, <code>?</code> with <code>Debug</code>.</li>
+</ul>
+<h3 id="the-router-srcroutesrt">The router: <code>src/routes.rt</code></h3>
+<figure class="code k-rt"><figcaption><span class="path">src/routes.rt</span><span class="lang">RT</span></figcaption><pre class="numbered"><code class="lang-rt">use axum.Router
+use axum.routing.get
+use tower_http.trace.TraceLayer
+use state.AppState
+
+// The whole HTTP API. Handlers live in routes/health.rt and routes/items.rt.
+fn router(state: AppState) -&gt; Router {
+    Router.new()
+        .route("/health", get(health.check))
+        .route("/items", get(items.list).post(items.create))
+        .route("/items/{{id}}", get(items.fetch).patch(items.update).delete(items.remove))
+        .layer(TraceLayer.new_for_http())
+        .with_state(state)
+}</code></pre></figure>
+<ul class="notes">
+<li><code>health.check</code> and <code>items.list</code> are functions in the child modules
+<code>routes/health.rt</code> and <code>routes/items.rt</code>. Nothing needs importing: a
+file's child modules are reachable by name.</li>
+<li>axum writes path parameters as <code>{id}</code>. In an RT string <code>{...}</code> is
+interpolation, so the route uses <code>{{id}}</code>, which is a literal <code>{id}</code>.</li>
+<li><code>.layer(TraceLayer.new_for_http())</code> wraps every route: each request gets a
+log span with its method, URI, status and latency.</li>
+<li><code>router</code> takes the state as a parameter instead of creating it. <code>main</code> passes
+the real one, and each test builds a fresh one.</li>
+</ul>
+<h3 id="the-background-worker-srcworkerrt">The background worker: <code>src/worker.rt</code></h3>
+<figure class="code k-rt"><figcaption><span class="path">src/worker.rt</span><span class="lang">RT</span></figcaption><pre class="numbered"><code class="lang-rt">use std.time.Duration
+use state.AppState
+
+// Background job: every `every`, log the items that are running low.
+async fn low_stock_reporter(state: AppState, every: Duration, below: int) {
+    var tick = tokio.time.interval(every)
+    loop {
+        tick.tick().await
+        let low = state.store.low_stock(below).await
+        if not low.is_empty() {
+            let names: list[str] = low.iter().map(|i| i.name).collect()
+            tracing.warn!(count = low.len(), items = ?names, "low stock")
+        }
+    }
+}</code></pre></figure>
+<ul class="notes">
+<li>The worker is an ordinary <code>async fn</code> with an endless loop. <code>main</code> starts it
+with <code>tokio.spawn</code>, so it runs next to the request handlers on the same
+runtime.</li>
+<li><code>tokio.time.interval</code> ticks at a steady rate, and its first tick fires right
+away.</li>
+<li>It reads the store through the same API the handlers use, and it holds its
+own copy of <code>AppState</code>, so there is no shared mutable state to coordinate.</li>
+<li><code>.map(|i| i.name)</code> collects names: RT copies the field out of each item for
+you (<code>i.name.clone()</code> in the generated Rust).</li>
+</ul>
+<h3 id="startup-logging-and-graceful-shutdown-srcmainrt">Startup, logging and graceful shutdown: <code>src/main.rt</code></h3>
+<figure class="code k-rt"><figcaption><span class="path">src/main.rt</span><span class="lang">RT</span></figcaption><pre class="numbered"><code class="lang-rt">use config.Config
+use routes.router
+use state.AppState
+use worker.low_stock_reporter
+use tracing_subscriber.EnvFilter
+
+async fn main() -&gt; ! {
+    tracing_subscriber.fmt().with_env_filter(EnvFilter.from_default_env().add_directive("info".parse()?)).init()
+    let cfg = Config.from_env()?
+    let state = AppState.new()
+    tokio.spawn(low_stock_reporter(state, cfg.report_every, cfg.low_stock_below))
+    let listener = tokio.net.TcpListener.bind("0.0.0.0:{cfg.port}").await?
+    tracing.info!("listening on http://{}", listener.local_addr()?)
+    axum.serve(listener, router(state)).with_graceful_shutdown(shutdown_signal()).await?
+}
+
+// Stops accepting requests on Ctrl+C and lets in-flight ones finish.
+async fn shutdown_signal() {
+    tokio.signal.ctrl_c().await.expect("failed to listen for Ctrl+C")
+    tracing.info!("shutting down")
+}</code></pre></figure>
+<ul class="notes">
+<li><code>async fn main() -&gt; !</code> starts the tokio runtime (RT adds <code>#[tokio::main]</code>)
+and may fail with <code>?</code>. If it fails, the program prints the error and exits
+with code 1.</li>
+<li>Logging is set up first, so everything after it can log. <code>EnvFilter</code> reads
+<code>RUST_LOG</code>; the <code>info</code> directive is the level used for everything that
+<code>RUST_LOG</code> does not mention.</li>
+<li><code>Config.from_env()?</code> runs before the port is opened: a bad setting means
+the service never starts, rather than starting half-configured.</li>
+<li><code>state</code> is used twice: once for the worker and once for the router. RT
+copies it for the worker and moves it into the router on its last use, and
+you never write <code>clone()</code>. The copy is cheap, and both point at the same
+store.</li>
+<li><code>with_graceful_shutdown(shutdown_signal())</code> stops accepting new connections
+when <code>shutdown_signal</code> returns, and waits for requests in progress to
+finish. Then <code>main</code> returns and the worker stops with the runtime.</li>
+<li>Inside <code>tracing.info!(...)</code> the string is a Rust format string, so it uses
+<code>{}</code> and arguments rather than RT interpolation.</li>
+</ul>
+<h2 id="run-it">Run it</h2>
+<p>Start the service on port 3099, with the worker checking every 5 seconds so
+you can watch it work:</p>
+<figure class="code k-term"><pre><code class="lang-console">$ PORT=3099 REPORT_SECS=5 rt run</code></pre></figure>
+<p>From a second terminal, use the API. Headers other than the status line are
+left out of the responses below.</p>
+<figure class="code k-term"><pre><code class="lang-console">$ curl -i localhost:3099/health
+HTTP/1.1 200 OK
+{"status":"ok","uptime_secs":8}</code></pre></figure>
+<p>Create three items. The third leaves out <code>stock</code>, so it gets the default <code>0</code>:</p>
+<figure class="code k-term"><pre><code class="lang-console">$ curl -i --json '{"name": "bolt", "stock": 3, "price_cents": 25}' localhost:3099/items
+HTTP/1.1 201 Created
+{"id":1,"name":"bolt","stock":3,"price_cents":25}
+
+$ curl -i --json '{"name": "nut", "stock": 120, "price_cents": 5}' localhost:3099/items
+HTTP/1.1 201 Created
+{"id":2,"name":"nut","stock":120,"price_cents":5}
+
+$ curl -i --json '{"name": "washer", "price_cents": 2}' localhost:3099/items
+HTTP/1.1 201 Created
+{"id":3,"name":"washer","stock":0,"price_cents":2}</code></pre></figure>
+<p>Invalid input is rejected with <code>400</code> and a JSON error from <code>AppError</code>:</p>
+<figure class="code k-term"><pre><code class="lang-console">$ curl -i --json '{"name": "  "}' localhost:3099/items
+HTTP/1.1 400 Bad Request
+{"error":"invalid input: name must not be empty"}
+
+$ curl -i --json '{"name": "gear", "price_cents": -1}' localhost:3099/items
+HTTP/1.1 400 Bad Request
+{"error":"invalid input: price and stock can't be negative"}</code></pre></figure>
+<p>A body that does not match <code>NewItem</code> at all never reaches the handler. axum's
+<code>Json</code> extractor rejects it with <code>422</code> and a plain-text message (more on this
+in <a href="#what-to-watch-in-production">what to watch in production</a>):</p>
+<figure class="code k-term"><pre><code class="lang-console">$ curl -i --json '{"stock": 3}' localhost:3099/items
+HTTP/1.1 422 Unprocessable Entity
+Failed to deserialize the JSON body into the target type: missing field `name` at line 1 column 12</code></pre></figure>
+<p>List with paging, change one field, delete, and read what is gone:</p>
+<figure class="code k-term"><pre><code class="lang-console">$ curl -i 'localhost:3099/items?limit=2&amp;offset=1'
+HTTP/1.1 200 OK
+[{"id":2,"name":"nut","stock":120,"price_cents":5},{"id":3,"name":"washer","stock":0,"price_cents":2}]
+
+$ curl -i -X PATCH --json '{"stock": 40}' localhost:3099/items/1
+HTTP/1.1 200 OK
+{"id":1,"name":"bolt","stock":40,"price_cents":25}
+
+$ curl -i -X DELETE localhost:3099/items/3
+HTTP/1.1 204 No Content
+
+$ curl -i localhost:3099/items/3
+HTTP/1.1 404 Not Found
+{"error":"item 3 not found"}</code></pre></figure>
+<p>An id that is not a number is rejected by the <code>Path</code> extractor:</p>
+<figure class="code k-term"><pre><code class="lang-console">$ curl -i localhost:3099/items/abc
+HTTP/1.1 400 Bad Request
+Invalid URL: Cannot parse `abc` to a `i64`</code></pre></figure>
+<p>Finally, add an item that is low on stock:</p>
+<figure class="code k-term"><pre><code class="lang-console">$ curl -i --json '{"name": "hinge", "stock": 2, "price_cents": 150}' localhost:3099/items
+HTTP/1.1 201 Created
+{"id":4,"name":"hinge","stock":2,"price_cents":150}</code></pre></figure>
+<p>Back in the first terminal, the log shows each created item, the worker's
+warning on its next tick, and the last line after you press Ctrl+C:</p>
+<figure class="code k-term"><pre><code class="lang-text">    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.08s
+2026-12-11T10:31:09.178987Z  INFO inventory: listening on http://0.0.0.0:3099
+2026-12-11T10:31:18.064661Z  INFO inventory::routes::items: item created id=1 name=bolt
+2026-12-11T10:31:18.077487Z  INFO inventory::routes::items: item created id=2 name=nut
+2026-12-11T10:31:18.092582Z  INFO inventory::routes::items: item created id=3 name=washer
+2026-12-11T10:31:18.225540Z  INFO inventory::routes::items: item created id=4 name=hinge
+2026-12-11T10:31:19.181139Z  WARN inventory::worker: low stock count=1 items=["hinge"]
+2026-12-11T10:31:19.445552Z  INFO inventory: shutting down</code></pre></figure>
+<h2 id="logging-with-rust_log">Logging with <code>RUST_LOG</code></h2>
+<p>The service logs with <code>tracing</code>, the standard for async Rust: each line has a
+time, a level, the module it came from, a message and named fields
+(<code>id=1 name=bolt</code>). <code>RUST_LOG</code> chooses what you see. The default is <code>info</code>;
+add a directive to turn on more detail for one crate. <code>TraceLayer</code> logs each
+request at the <code>debug</code> level. Here is the log of one request for a missing
+item:</p>
+<figure class="code k-term"><pre><code class="lang-console">$ PORT=3099 RUST_LOG=tower_http=debug rt run
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.08s
+2026-12-11T10:15:48.386677Z  INFO inventory: listening on http://0.0.0.0:3099
+2026-12-11T10:15:52.646145Z DEBUG request{method=GET uri=/items/7 version=HTTP/1.1}: tower_http::trace::on_request: started processing request
+2026-12-11T10:15:52.646299Z DEBUG request{method=GET uri=/items/7 version=HTTP/1.1}: tower_http::trace::on_response: finished processing request latency=0 ms status=404
+2026-12-11T10:15:52.646344Z DEBUG request{method=GET uri=/items/7 version=HTTP/1.1}: tower_http::trace::on_eos: end of stream stream_duration=0 ms
+2026-12-11T10:15:53.005117Z  INFO inventory: shutting down</code></pre></figure>
+<p>Two things to know about the setup in <code>main.rt</code>:</p>
+<ul>
+<li>
+<p><code>add_directive(&quot;info&quot;.parse()?)</code> is added after <code>RUST_LOG</code> is read, so it
+wins for everything <code>RUST_LOG</code> does not name explicitly. <code>RUST_LOG=warn</code>
+does not hide the <code>info</code> lines. If you want <code>RUST_LOG</code> to have the last word,
+fall back to <code>info</code> only when it is unset:</p>
+<figure class="code k-rt"><figcaption><span></span><span class="lang">RT</span></figcaption><pre><code class="lang-rt">let filter = EnvFilter.try_from_default_env().unwrap_or_else(|_| EnvFilter.new("info"))
+tracing_subscriber.fmt().with_env_filter(filter).init()</code></pre></figure>
+</li>
+<li>
+<p>Log collectors read JSON more reliably than text. Enable the <code>json</code> feature
+(<code>rt add tracing-subscriber --features env-filter,json</code>) and call <code>.json()</code>
+on the builder: <code>tracing_subscriber.fmt().json()...</code>.</p>
+</li>
+</ul>
+<h2 id="configuration">Configuration</h2>
+<p>Every setting is an environment variable with a default for local development:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Variable</th>
+<th>Default</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>PORT</code></td>
+<td><code>3000</code></td>
+<td>Port to listen on, on all interfaces (<code>0.0.0.0</code>)</td>
+</tr>
+<tr>
+<td><code>REPORT_SECS</code></td>
+<td><code>30</code></td>
+<td>Seconds between low-stock checks</td>
+</tr>
+<tr>
+<td><code>LOW_STOCK_BELOW</code></td>
+<td><code>5</code></td>
+<td>An item with less stock than this is reported</td>
+</tr>
+<tr>
+<td><code>RUST_LOG</code></td>
+<td><code>info</code></td>
+<td>Log filter, read by <code>tracing-subscriber</code></td>
+</tr>
+</tbody>
+</table></div>
+<p>A value that cannot be parsed stops the service before it opens the port:</p>
+<figure class="code k-term"><pre><code class="lang-console">$ PORT=abc rt run
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.13s
+Error: invalid digit found in string</code></pre></figure>
+<p>The exit code is 1, so a supervisor or orchestrator sees the failure.</p>
+<p>The message comes from the parser and does not say which variable was wrong.
+<code>anyhow</code>'s <code>Context</code> adds that. In <code>src/config.rt</code>, add <code>use anyhow.Context</code>
+and write:</p>
+<figure class="code k-rt"><figcaption><span></span><span class="lang">RT</span></figcaption><pre><code class="lang-rt">let port = env_or("PORT", "3000").parse().context("PORT must be a port number")?</code></pre></figure>
+<p>and the same error reads:</p>
+<figure class="code k-term"><pre><code class="lang-text">Error: PORT must be a port number
+
+Caused by:
+    invalid digit found in string</code></pre></figure>
+<p>Keep secrets (database URLs, API keys) in the environment or a secret
+manager, and read them with <code>std.env.var(&quot;DATABASE_URL&quot;)?</code> so a missing one
+fails at startup.</p>
+<h2 id="test-it">Test it</h2>
+<p>The tests live in <code>tests/api.rt</code>. Each test builds a fresh router with its own
+empty store and sends requests straight into it with <code>oneshot</code>: no port, no
+network, no running server, and the tests can run in parallel.</p>
+<figure class="code k-rt"><figcaption><span class="path">tests/api.rt</span><span class="lang">RT</span></figcaption><pre class="numbered"><code class="lang-rt">use axum.Router
+use axum.body.Body
+use axum.http.{Request, StatusCode}
+use http_body_util.BodyExt
+use serde_json.{json, Value}
+use tower.ServiceExt
+use inventory.routes.router
+use inventory.state.AppState
+
+// Sends one request straight into the app (no network) and returns status + JSON body.
+async fn send(app: Router, method: str, uri: str, body: Value?) -&gt; (StatusCode, Value)! {
+    let payload = match body {
+        Some(v) =&gt; v.to_string()
+        None =&gt; ""
+    }
+    let req = Request.builder()
+        .method(method.as_str())
+        .uri(uri)
+        .header("content-type", "application/json")
+        .body(Body.from(payload))?
+    let res = app.oneshot(req).await?
+    let status = res.status()
+    let bytes = res.into_body().collect().await?.to_bytes()
+    let json = if bytes.is_empty() { Value.Null } else { serde_json.from_slice(ref bytes)? }
+    (status, json)
+}
+
+async test "create, read, update and delete an item" {
+    let app = router(AppState.new())
+
+    let (status, created) = send(app, "POST", "/items", Some(json!({"name": "bolt", "price_cents": 25}))).await?
+    assert_eq(status, StatusCode.CREATED)
+    assert_eq(created["stock"], 0)
+    let id = created["id"].as_i64().unwrap()
+
+    let (status, fetched) = send(app, "GET", "/items/{id}", None).await?
+    assert_eq(status, StatusCode.OK)
+    assert_eq(fetched["name"], "bolt")
+
+    let (status, patched) = send(app, "PATCH", "/items/{id}", Some(json!({"stock": 7}))).await?
+    assert_eq(status, StatusCode.OK)
+    assert_eq(patched["stock"], 7)
+
+    let (status, _) = send(app, "DELETE", "/items/{id}", None).await?
+    assert_eq(status, StatusCode.NO_CONTENT)
+    let (status, body) = send(app, "GET", "/items/{id}", None).await?
+    assert_eq(status, StatusCode.NOT_FOUND)
+    assert_eq(body["error"], "item {id} not found")
+}
+
+async test "invalid input is rejected with 400" {
+    let app = router(AppState.new())
+    let (status, body) = send(app, "POST", "/items", Some(json!({"name": "  "}))).await?
+    assert_eq(status, StatusCode.BAD_REQUEST)
+    assert_eq(body["error"], "invalid input: name must not be empty")
+}
+
+async test "listing is paginated" {
+    let app = router(AppState.new())
+    for n in 1..=5 {
+        // inside a Rust macro like json!, strings are Rust strings: no {interpolation}
+        let name = "item {n}"
+        send(app, "POST", "/items", Some(json!({"name": name, "stock": n}))).await?
+    }
+    let (_, page) = send(app, "GET", "/items?limit=2&amp;offset=1", None).await?
+    assert_eq(page.as_array().unwrap().len(), 2)
+    assert_eq(page[0]["name"], "item 2")
+}</code></pre></figure>
+<ul class="notes">
+<li><code>use inventory.routes.router</code> reaches the library through its crate name.
+This is why the service is a library with a small <code>main.rt</code>.</li>
+<li><code>send</code> returns <code>(StatusCode, Value)!</code>: tests may use <code>?</code>, and an error
+fails the test with its message.</li>
+<li><code>app</code> is passed to <code>send</code> several times. RT copies the router for each call
+and moves it on the last one; an axum <code>Router</code> is cheap to copy.</li>
+<li><code>async test &quot;...&quot; { }</code> runs on a tokio runtime, like <code>async fn main</code>.</li>
+<li>Inside <code>json!(...)</code> the code is Rust, so <code>&quot;item {n}&quot;</code> is built in RT first
+and then put into the JSON.</li>
+</ul>
+<p>Run them:</p>
+<figure class="code k-term"><pre><code class="lang-console">$ rt test
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.04s
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+
+running 3 tests
+...
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s</code></pre></figure>
+<p>There is one group per test target, in the order cargo builds them: the
+library, <code>main.rt</code>, <code>tests/api.rt</code> (the three tests, one dot each) and the
+documentation tests. Pass part of a test name to run only matching tests:</p>
+<figure class="code k-term"><pre><code class="lang-console">$ rt test paginated
+...
+running 1 test
+.
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 2 filtered out; finished in 0.00s</code></pre></figure>
+<p>Unit tests can also sit next to the code they test, in any <code>src/</code> file, as
+<code>test &quot;...&quot; { }</code> blocks. See <a href="book/ch11-00-testing.html">Writing Automated Tests</a>.</p>
+<h2 id="what-rt-decided-for-you">What RT decided for you</h2>
+<p>RT writes the Rust you would otherwise write by hand. <code>rt emit</code> shows it for
+any file. Three decisions matter most in a service.</p>
+<p><strong>Copies and moves.</strong> In <code>main.rt</code>, <code>state</code> is used twice. RT copies it the
+first time and moves it on its last use. Fields are always copied when handed
+over (they belong to something else), which is why the <code>Duration</code> and the
+number are cloned too; for those types a clone is a plain copy:</p>
+<figure class="code k-rust"><figcaption><span></span><span class="lang">Rust</span></figcaption><pre><code class="lang-rust">tokio::spawn(low_stock_reporter(state.clone(), cfg.report_every.clone(), cfg.low_stock_below.clone()));
+// ...
+axum::serve(listener, router(state)).with_graceful_shutdown(shutdown_signal()).await?;</code></pre></figure>
+<p><strong>Borrows where reading is enough.</strong> Methods take <code>self</code> by reference
+(<code>&amp;self</code>) unless you write <code>mut self</code> or <code>own self</code>, so calling
+<code>state.store.get(id)</code> never copies the store. Parameters you mark <code>ref</code> are
+borrowed too.</p>
+<p><strong>Derives.</strong> Every struct and enum gets <code>Debug</code>, <code>Clone</code> and <code>PartialEq</code> when
+its fields support them, plus what you list in <code>@derive</code>. From
+<code>src/models.rt</code> and <code>src/state.rt</code>:</p>
+<figure class="code k-rust"><figcaption><span></span><span class="lang">Rust</span></figcaption><pre><code class="lang-rust">#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Item {
+#[derive(Debug, Clone)]
+pub struct AppState {</code></pre></figure>
+<p>and from <code>src/error.rt</code>, where <code>anyhow::Error</code> cannot be cloned:</p>
+<figure class="code k-rust"><figcaption><span></span><span class="lang">Rust</span></figcaption><pre><code class="lang-rust">#[derive(Debug, thiserror::Error)]
+pub enum AppError {</code></pre></figure>
+<p>None of this is hidden: it is plain Rust, in <code>.rt/src/</code>, that you can read,
+profile and debug.</p>
+<h2 id="what-to-watch-in-production">What to watch in production</h2>
+<p><strong>Copies in hot paths.</strong> Copying is how RT keeps values usable, and on small
+values it costs nothing you can measure. On large values in code that runs on
+every request, look at what RT generated. In <code>store.rt</code>, <code>insert</code> builds the
+<code>Item</code> from the fields of <code>input</code>, and fields are always copied:</p>
+<figure class="code k-rust"><figcaption><span></span><span class="lang">Rust</span></figcaption><pre><code class="lang-rust">let item = Item { id: id.clone(), name: input.name.clone(), stock: input.stock.clone(), price_cents: input.price_cents.clone() };</code></pre></figure>
+<p><code>input</code> is not used again, so the copy of <code>name</code> is wasted. Take the fields out
+of the struct first and they are moved instead:</p>
+<figure class="code k-rt"><figcaption><span></span><span class="lang">RT</span></figcaption><pre><code class="lang-rt">let NewItem(name, stock, price_cents) = input
+let item = Item(id: id, name: name, stock: stock, price_cents: price_cents)</code></pre></figure>
+<figure class="code k-rust"><figcaption><span></span><span class="lang">Rust</span></figcaption><pre><code class="lang-rust">let NewItem { name, stock, price_cents } = input;
+let item = Item { id: id.clone(), name, stock, price_cents };</code></pre></figure>
+<p>The same goes for <code>list</code>, which copies every item before taking one page. With
+a <code>BTreeMap</code> (<code>std.collections.BTreeMap</code>) instead of <code>map</code>, the items are
+already in id order and you copy only the page. A database does that work for
+you with <code>ORDER BY ... LIMIT ... OFFSET</code>.</p>
+<p><strong>Locks and <code>.await</code>.</strong> The store uses <code>std.sync.RwLock</code>, and each lock is
+released before the method returns. Never hold one of these locks across an
+<code>.await</code>: the request would keep the lock while it waits. The compiler rejects
+it anyway, because the lock guard cannot move between threads:
+<code>tokio.spawn</code> reports &quot;future cannot be sent between threads safely&quot;, and axum
+reports that your function does not implement <code>Handler</code>. Copy
+what you need out of the lock, let the guard go, then await. If you really
+must hold a lock while awaiting, use <code>tokio.sync.Mutex</code> or
+<code>tokio.sync.RwLock</code>.</p>
+<p><strong>Errors that bypass <code>AppError</code>.</strong> The <code>422</code> and <code>400</code> responses from
+<a href="#run-it">Run it</a> came from axum's extractors, as plain text. If every error
+must be JSON, wrap those extractors so their rejections (<code>JsonRejection</code>,
+<code>PathRejection</code>) become <code>AppError</code>; axum's documentation calls this
+customizing extractor error handling.</p>
+<p><strong><code>RUST_LOG</code> cannot lower the level.</strong> As shown in
+<a href="#logging-with-rust_log">Logging</a>, the hard-coded <code>info</code> directive wins over
+<code>RUST_LOG=warn</code>.</p>
+<p><strong>Stop signals.</strong> The service stops cleanly on Ctrl+C, which sends <code>SIGINT</code>.
+<code>docker stop</code>, Kubernetes and most process managers send <code>SIGTERM</code>, which the
+example does not handle: the process ends without letting requests finish. (In
+a container it runs as process 1, which ignores <code>SIGTERM</code>, so it is killed
+when the grace period runs out.) The Dockerfile below sets
+<code>STOPSIGNAL SIGINT</code>. To handle both signals in code, wait for whichever comes
+first. This complete program shows the pattern; in the service, <code>print</code>
+becomes <code>tracing.info!</code>:</p>
+<figure class="code k-rt"><figcaption><span></span><span class="lang">RT</span></figcaption><pre><code class="lang-rt">use tokio.signal.unix.{signal, SignalKind}
+
+// Waits for Ctrl+C (SIGINT) or SIGTERM, whichever comes first.
+async fn shutdown_signal() {
+    var term = signal(SignalKind.terminate()).expect("failed to listen for SIGTERM")
+    tokio.select! {
+        _ = tokio::signal::ctrl_c() =&gt; {}
+        _ = term.recv() =&gt; {}
+    }
+    print("shutting down")
+}
+
+async fn main() {
+    shutdown_signal().await
+}</code></pre></figure>
+<p><strong>Memory is not storage.</strong> Items live in memory and are gone when the process
+stops, and two replicas would each have their own. For real data, put a
+database behind the same <code>ItemStore</code> methods. <code>rt</code> links <code>migrations/</code> and
+<code>.sqlx/</code> folders into the build, so <code>sqlx.migrate!</code> and <code>sqlx.query!</code> work as
+they do in Rust.</p>
+<h2 id="build-a-release-binary">Build a release binary</h2>
+<figure class="code k-term"><pre><code class="lang-console">$ rt build --release
+   Compiling tokio v1.54.1
+   ...
+   Compiling axum v0.8.9
+   Compiling inventory v0.1.0 (/…/inventory/.rt)
+    Finished `release` profile [optimized] target(s) in 14.01s</code></pre></figure>
+<p>The binary is <code>.rt/target/release/inventory</code>. It is a normal native
+executable that needs neither <code>rt</code> nor Rust to run; on the machine used for
+this chapter (macOS, Apple silicon) it is 2.9 MB. Run it directly:</p>
+<figure class="code k-term"><pre><code class="lang-console">$ PORT=3098 ./.rt/target/release/inventory
+2026-12-11T10:20:48.089697Z  INFO inventory: listening on http://0.0.0.0:3098</code></pre></figure>
+<p>Cargo's release profile options go in <code>rt.toml</code> as they would in <code>Cargo.toml</code>,
+for example <code>[profile.release]</code> with <code>lto = true</code>. See
+<a href="book/ch14-01-release-profiles.html">Release Profiles</a>.</p>
+<h2 id="ship-it-in-a-container">Ship it in a container</h2>
+<p>Build with <code>rt</code> in one stage and copy only the binary into a small runtime
+image. Put this <code>Dockerfile</code> next to <code>rt.toml</code>:</p>
+<figure class="code k-conf"><figcaption><span class="path">Dockerfile</span><span class="lang">Dockerfile</span></figcaption><pre class="numbered"><code class="lang-dockerfile"># syntax=docker/dockerfile:1
+
+# ---- build: rt translates the .rt files, cargo compiles them ----
+FROM rust:1.95-bookworm AS build
+RUN cargo install --locked --git https://github.com/Shivam909058/easy-rust
+WORKDIR /app
+COPY rt.toml rt.lock ./
+COPY src ./src
+# The cache mounts keep downloaded crates and compiled dependencies between builds.
+RUN --mount=type=cache,target=/usr/local/cargo/registry \
+    --mount=type=cache,target=/app/.rt/target \
+    rt build --release &amp;&amp; cp .rt/target/release/inventory /usr/local/bin/inventory
+
+# ---- run: only the binary ----
+FROM debian:bookworm-slim
+COPY --from=build /usr/local/bin/inventory /usr/local/bin/inventory
+# Run as an unprivileged user.
+USER 10001
+EXPOSE 3000
+# The service shuts down gracefully on SIGINT (Ctrl+C); docker stop sends SIGTERM unless told otherwise.
+STOPSIGNAL SIGINT
+CMD ["inventory"]</code></pre></figure>
+<p>and a <code>.dockerignore</code>, so local build output and secrets stay out of the
+image:</p>
+<figure class="code k-term"><figcaption><span class="path">.dockerignore</span></figcaption><pre><code class="lang-text">.rt/
+target/
+.env</code></pre></figure>
+<p>Build and run it:</p>
+<figure class="code k-term"><pre><code class="lang-console">$ docker build -t inventory .
+$ docker run --rm -p 3000:3000 -e REPORT_SECS=60 inventory</code></pre></figure>
+<p>Notes on the choices:</p>
+<ul>
+<li><code>rt</code> is only needed to build. The runtime image has the binary and nothing
+else from the build.</li>
+<li>Both stages use Debian bookworm, so the binary finds the same C library it
+was linked against.</li>
+<li><code>rt.lock</code> is copied and used, so the image builds with exactly the
+dependency versions you tested.</li>
+<li>Pin <code>rt</code> for reproducible images: add <code>--tag &lt;version&gt;</code> or <code>--rev &lt;commit&gt;</code>
+to <code>cargo install</code>.</li>
+</ul>
+<h2 id="continuous-integration">Continuous integration</h2>
+<p>This GitHub Actions workflow tests every push and pull request and checks that
+the release build works:</p>
+<figure class="code k-conf"><figcaption><span class="path">.github/workflows/ci.yml</span><span class="lang">YAML</span></figcaption><pre class="numbered"><code class="lang-yaml">name: ci
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            .rt/target
+          key: ${{ runner.os }}-rt-${{ hashFiles('rt.lock') }}
+          restore-keys: ${{ runner.os }}-rt-
+      - run: cargo install --locked --git https://github.com/Shivam909058/easy-rust
+      - run: rt test
+      - run: rt build --release</code></pre></figure>
+<ul class="notes">
+<li>The cache key is the hash of <code>rt.lock</code>, so dependencies are rebuilt only
+when they change. <code>.rt/target</code> is where <code>rt</code> keeps compiled code.</li>
+<li><code>rt test</code> builds everything, including <code>main.rt</code>, so a separate <code>rt check</code>
+step is not needed.</li>
+<li>To check dependencies for known vulnerabilities, add a step with
+<code>cargo install cargo-audit</code> and <code>cargo audit --file rt.lock</code>.</li>
+</ul>
+<h2 id="growing-into-several-services">Growing into several services</h2>
+<p>When a second service needs the same models or errors, move the shared code
+into a library and put everything in one workspace:</p>
+<figure class="code k-term"><pre><code class="lang-text">shop/
+├── rt.toml                 [workspace] members = [...]
+├── libs/
+│   └── common/             shared models, errors, helpers
+└── services/
+    ├── inventory/          this chapter's service
+    └── orders/</code></pre></figure>
+<p>Each service keeps its own <code>main.rt</code>, <code>rt.toml</code> and Dockerfile; they depend
+on <code>common</code> with a path dependency. All packages share one <code>rt.lock</code> and one
+build cache, so shared crates compile once. From the workspace root,
+<code>rt build --release -p inventory</code> builds one service, and <code>rt test</code> tests them
+all. The <a href="https://github.com/Shivam909058/easy-rust/tree/main/examples/shop"><code>examples/shop</code></a>
+workspace shows the layout with two services and a shared library, and
+<a href="book/microservices.html">Microservices with Workspaces</a> walks through it.</p>
+<h2 id="summary">Summary</h2>
+<ul>
+<li>A service is a library (<code>src/lib.rt</code>) plus a small <code>src/main.rt</code>, so tests
+can call the real router.</li>
+<li>Settings come from environment variables and are checked at startup.</li>
+<li>One error type, <code>AppError</code>, decides how every failure looks over HTTP.</li>
+<li><code>AppState</code> is cheap to copy; it is shared by the handlers and the worker.</li>
+<li><code>tracing</code> gives structured logs, controlled with <code>RUST_LOG</code>.</li>
+<li>Graceful shutdown lets requests in progress finish; handle <code>SIGTERM</code> (or set
+<code>STOPSIGNAL</code>) when you run in containers.</li>
+<li><code>rt build --release</code> gives one native binary that runs without <code>rt</code>; a
+two-stage Dockerfile ships only that binary.</li>
+<li>RT copies values for you. In hot paths, read <code>rt emit</code> and move fields out
+of structs where a copy is wasted.</li>
+</ul>
+
+  </main>
+</div>
+<footer class="foot">
+  <div class="foot-in">
+    <div>
+      <a class="mark" href="./">RT</a>
+      <p>Rust, without the hard parts.<br>RT 0.1, developed in the open on GitHub.</p>
+    </div>
+    <nav aria-labelledby="f-learn"><h2 id="f-learn">Learn</h2><ul>
+      <li><a href="./book/index.html">The RT book</a></li>
+      <li><a href="./production.html">Build a production service</a></li>
+      <li><a href="./using-rt.html">New projects and porting Rust</a></li>
+      <li><a href="./book/microservices.html">Microservices with workspaces</a></li>
+      <li><a href="./book/reference-cli.html">The rt command</a></li>
+    </ul></nav>
+    <nav aria-labelledby="f-project"><h2 id="f-project">Project</h2><ul>
+      <li><a href="https://github.com/Shivam909058/easy-rust">Source code</a></li>
+      <li><a href="https://github.com/Shivam909058/easy-rust/issues">Issues</a></li>
+      <li><a href="https://github.com/Shivam909058/easy-rust/blob/main/CHANGELOG.md">Changelog</a></li>
+      <li><a href="https://github.com/Shivam909058/easy-rust/tree/main/examples">Examples</a></li>
+    </ul></nav>
+    <nav aria-labelledby="f-contribute"><h2 id="f-contribute">Contribute</h2><ul>
+      <li><a href="https://github.com/Shivam909058/easy-rust/blob/main/CONTRIBUTING.md">Contributing guide</a></li>
+      <li><a href="https://github.com/Shivam909058/easy-rust/blob/main/CODE_OF_CONDUCT.md">Code of conduct</a></li>
+      <li><a href="https://github.com/Shivam909058/easy-rust/blob/main/SECURITY.md">Security policy</a></li>
+      <li><a href="https://github.com/Shivam909058/easy-rust/issues/new/choose">Report a bug</a></li>
+    </ul></nav>
+  </div>
+</footer>
+<script src="./assets/rt.js" defer></script>
+</body>
+</html>

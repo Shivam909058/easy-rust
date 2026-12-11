@@ -1,0 +1,2 @@
+// The inventory service as a library: `main.rt` starts it, `tests/` call it directly.
+// Every file in src/ is a module of this library; nothing needs to be declared.

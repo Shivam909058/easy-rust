@@ -1,0 +1,19 @@
+3.5
+10 0
+9 zebra
+Woof
+Cat with 9 lives makes a sound
+starting / stopping / unknown: fly
+unique: 2
+pop 3
+pop 2
+pop 1
+found 1*2
+{"x":1,"y":2}
+3
+checksum: 294
+["Al", "mia", "zoe"]
+job:item-1
+job:item-2
+job:item-3
+label still usable: job

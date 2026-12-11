@@ -1,0 +1,4 @@
+# A workspace: several services + shared libraries, built together.
+[workspace]
+members = ["libs/common", "services/users", "services/orders"]
+resolver = "3"

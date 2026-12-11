@@ -1,0 +1,16 @@
+// Shared by every service in the workspace.
+struct Money {
+    cents: int
+
+    fn dollars(self) -> float {
+        self.cents as float / 100.0
+    }
+}
+
+fn format_money(m: Money) -> str {
+    "${m.dollars():.2}"
+}
+
+test "money formats with two decimals" {
+    assert_eq(format_money(Money(cents: 1999)), "$19.99")
+}

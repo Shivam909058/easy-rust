@@ -1,0 +1,4 @@
+# Every change needs an approving review from the maintainer.
+# With branch protection's "Require review from Code Owners" (scripts/setup-github.sh),
+# only this account's approval lets a pull request merge.
+* @Shivam909058

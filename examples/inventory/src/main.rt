@@ -1,0 +1,21 @@
+use config.Config
+use routes.router
+use state.AppState
+use worker.low_stock_reporter
+use tracing_subscriber.EnvFilter
+
+async fn main() -> ! {
+    tracing_subscriber.fmt().with_env_filter(EnvFilter.from_default_env().add_directive("info".parse()?)).init()
+    let cfg = Config.from_env()?
+    let state = AppState.new()
+    tokio.spawn(low_stock_reporter(state, cfg.report_every, cfg.low_stock_below))
+    let listener = tokio.net.TcpListener.bind("0.0.0.0:{cfg.port}").await?
+    tracing.info!("listening on http://{}", listener.local_addr()?)
+    axum.serve(listener, router(state)).with_graceful_shutdown(shutdown_signal()).await?
+}
+
+// Stops accepting requests on Ctrl+C and lets in-flight ones finish.
+async fn shutdown_signal() {
+    tokio.signal.ctrl_c().await.expect("failed to listen for Ctrl+C")
+    tracing.info!("shutting down")
+}
