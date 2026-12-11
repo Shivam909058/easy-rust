@@ -2113,6 +2113,29 @@ impl<'a> Parser<'a> {
         }
     }
 
+    /// A match arm or closure body: an expression, or an assignment (`x += 1`),
+    /// which becomes a block holding that statement.
+    fn expr_or_assign(&mut self) -> PResult<Expr> {
+        let line = self.line();
+        let target = self.expr()?;
+        let Some(op) = assign_op(self.peek()) else {
+            return Ok(target);
+        };
+        self.bump();
+        self.skip_nl();
+        let kind = StmtKind::Assign {
+            op,
+            target,
+            value: self.expr()?,
+        };
+        let stmt = Stmt {
+            line,
+            attrs: Vec::new(),
+            kind,
+        };
+        Ok(self.new_expr(line, ExprKind::Block(Block { stmts: vec![stmt] })))
+    }
+
     fn closure(&mut self, is_move: bool, is_async: bool) -> PResult<Expr> {
         let line = self.line();
         let params = if self.eat("||") {
@@ -2136,7 +2159,7 @@ impl<'a> Parser<'a> {
             let b = self.block()?;
             self.new_expr(line, ExprKind::Block(b))
         } else {
-            self.expr()?
+            self.expr_or_assign()?
         };
         Ok(self.new_expr(
             line,
@@ -2255,26 +2278,7 @@ impl<'a> Parser<'a> {
                     let b = p.block()?;
                     p.new_expr(l, ExprKind::Block(b))
                 } else {
-                    let l = p.line();
-                    let e = p.expr()?;
-                    match assign_op(p.peek()) {
-                        Some(op) => {
-                            p.bump();
-                            p.skip_nl();
-                            let kind = StmtKind::Assign {
-                                op,
-                                target: e,
-                                value: p.expr()?,
-                            };
-                            let stmt = Stmt {
-                                line: l,
-                                attrs: Vec::new(),
-                                kind,
-                            };
-                            p.new_expr(l, ExprKind::Block(Block { stmts: vec![stmt] }))
-                        }
-                        None => e,
-                    }
+                    p.expr_or_assign()?
                 };
                 arms.push(Arm {
                     line: arm_line,

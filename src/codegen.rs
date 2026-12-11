@@ -2660,18 +2660,21 @@ impl<'a> Gen<'a> {
                 let owned_text = self.hint(&a.value).is_some_and(|t| is_str_ty(&t));
                 let already_ref =
                     matches!(a.value.kind, ExprKind::Unary(UnOp::Ref | UnOp::RefMut, _));
-                let literal = if lookup {
-                    matches!(a.value.kind, ExprKind::Str(_))
-                } else {
-                    matches!(
-                        a.value.kind,
-                        ExprKind::Str(_)
-                            | ExprKind::Int(_)
-                            | ExprKind::Float(_)
-                            | ExprKind::Verbatim(_)
-                            | ExprKind::Bool(_)
-                    )
-                };
+                // `"line {i}"` is built text: lend it like any other `str`
+                let interp = matches!(&a.value.kind, ExprKind::Str(p) if p.iter().any(|x| matches!(x, StrPart::Interp { .. })));
+                let literal = !interp
+                    && if lookup {
+                        matches!(a.value.kind, ExprKind::Str(_))
+                    } else {
+                        matches!(
+                            a.value.kind,
+                            ExprKind::Str(_)
+                                | ExprKind::Int(_)
+                                | ExprKind::Float(_)
+                                | ExprKind::Verbatim(_)
+                                | ExprKind::Bool(_)
+                        )
+                    };
                 // `let who = "ada"` and `ref` params are references already
                 let is_ref = matches!(self.hint(&a.value), Some(Type::Ref { .. }))
                     || self
@@ -2681,7 +2684,7 @@ impl<'a> Gen<'a> {
                 if plain && is_ref && (owned_text || lookup) {
                     // already a reference: pass it as it is
                     parts.push(self.expr(&a.value, ind));
-                } else if plain && (owned_text || lookup) {
+                } else if plain && (owned_text || lookup || interp) {
                     parts.push(format!("&{}", self.postfix_operand(&a.value, ind)));
                 } else {
                     parts.push(self.call_args(std::slice::from_ref(a), None, ind));
@@ -3132,6 +3135,12 @@ mod tests {
             "fn f(xs: list[int]) -> int {\n  match xs {\n    [] => 0\n    [x, ..] => *x\n  }\n}\n",
         );
         assert!(out.contains("match &xs[..] {"), "{out}");
+        let out = rust(concat!(
+            "fn main() {\n  var n = 0\n  var s = \"\"\n  var bump = || n += 1\n  bump()\n",
+            "  s.push_str(\"n={n}\")\n  print(s)\n}\n",
+        ));
+        assert!(out.contains("n += 1;"), "{out}");
+        assert!(out.contains("s.push_str(&format!("), "{out}");
     }
 
     #[test]
