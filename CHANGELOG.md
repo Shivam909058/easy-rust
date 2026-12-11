@@ -5,6 +5,8 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-11
+
 ### Added
 
 - The RT language: values instead of borrows (moves on last use, clones before),
@@ -27,6 +29,7 @@ and the project uses [Semantic Versioning](https://semver.org/).
 - Every project gets an `AGENTS.md` (and a `CLAUDE.md` pointing to it) so AI
   assistants know how RT works; `rt init` adds them to existing projects.
 - Dual license: MIT OR Apache-2.0.
+- Prebuilt `rt` binaries for Linux and macOS (x86-64 and ARM64) on each release.
 - The rest of Rust in RT syntax: `unsafe`, raw pointers (`*const T`,
   `&raw const x`), `static mut`, `extern "C"` blocks and functions,
   `macro_rules!`, `#![...]`, attributes on statements, block expressions and

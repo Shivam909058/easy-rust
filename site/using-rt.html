@@ -86,6 +86,12 @@ Rust 1.88 or newer):</p>
 <figure class="code k-term"><pre><code class="lang-console">$ curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh</code></pre></figure>
 <p>Then install <code>rt</code> from the repository:</p>
 <figure class="code k-term"><pre><code class="lang-console">$ cargo install --git https://github.com/Shivam909058/easy-rust</code></pre></figure>
+<p>Or download a prebuilt binary (you still need Rust: <code>rt</code> calls <code>cargo</code>). Pick
+your system: <code>aarch64-apple-darwin</code> (Apple silicon), <code>x86_64-apple-darwin</code>
+(Intel Mac), <code>x86_64-unknown-linux-gnu</code> or <code>aarch64-unknown-linux-gnu</code>:</p>
+<figure class="code k-term"><pre><code class="lang-console">$ curl -sSfL https://github.com/Shivam909058/easy-rust/releases/latest/download/rt-aarch64-apple-darwin.tar.gz | tar -xz
+$ sudo mv rt /usr/local/bin/</code></pre></figure>
+<p>All binaries and their checksums are on the <a href="https://github.com/Shivam909058/easy-rust/releases">releases page</a>.</p>
 <p>Check that it works:</p>
 <figure class="code k-term"><pre><code class="lang-console">$ rt version
 rt 0.1.0</code></pre></figure>
@@ -822,6 +828,7 @@ macro definitions in Rust.</li>
     <nav aria-labelledby="f-project"><h2 id="f-project">Project</h2><ul>
       <li><a href="https://github.com/Shivam909058/easy-rust">Source code</a></li>
       <li><a href="https://github.com/Shivam909058/easy-rust/issues">Issues</a></li>
+      <li><a href="https://github.com/Shivam909058/easy-rust/releases">Releases</a></li>
       <li><a href="https://github.com/Shivam909058/easy-rust/blob/main/CHANGELOG.md">Changelog</a></li>
       <li><a href="https://github.com/Shivam909058/easy-rust/tree/main/examples">Examples</a></li>
     </ul></nav>

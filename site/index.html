@@ -131,7 +131,7 @@ pub fn team(lead: User) -&gt; Vec&lt;User&gt; {
   <div class="wrap">
     <div class="band-head">
       <h2 id="setup-title">Set up</h2>
-      <p>Four steps. RT is tested on Linux and macOS.</p>
+      <p>Four steps. RT is tested on Linux and macOS, and prebuilt binaries are available for both.</p>
     </div>
     <ol class="steps">
       <li>
@@ -143,6 +143,9 @@ pub fn team(lead: User) -&gt; Vec&lt;User&gt; {
         <h3>Install rt</h3>
         <p>Build it from the repository:</p>
         <figure class="code k-term"><pre><code class="lang-console">$ cargo install --git https://github.com/Shivam909058/easy-rust</code></pre></figure>
+        <p>or download a prebuilt binary for your system (Linux or macOS, Intel or ARM) from <a href="https://github.com/Shivam909058/easy-rust/releases">Releases</a>:</p>
+        <figure class="code k-term"><pre><code class="lang-console">$ curl -sSfL https://github.com/Shivam909058/easy-rust/releases/latest/download/rt-aarch64-apple-darwin.tar.gz | tar -xz
+$ sudo mv rt /usr/local/bin/</code></pre></figure>
       </li>
       <li>
         <h3>Check it</h3>
@@ -334,6 +337,7 @@ note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace</c
         <ul class="rules">
           <li><a href="https://github.com/Shivam909058/easy-rust/blob/main/CONTRIBUTING.md">Contributing guide</a>: build <code>rt</code>, run the tests, find your way around the code.</li>
           <li><a href="https://github.com/Shivam909058/easy-rust/issues">Issues</a>: report a bug or propose a feature.</li>
+          <li><a href="https://github.com/Shivam909058/easy-rust/releases">Releases</a>: prebuilt binaries for Linux and macOS.</li>
           <li><a href="https://github.com/Shivam909058/easy-rust/blob/main/CHANGELOG.md">Changelog</a>: what changed.</li>
           <li><a href="https://github.com/Shivam909058/easy-rust/blob/main/SECURITY.md">Security policy</a>: report vulnerabilities privately.</li>
           <li><a href="https://github.com/Shivam909058/easy-rust/blob/main/CODE_OF_CONDUCT.md">Code of conduct</a>: how we work together.</li>
@@ -367,6 +371,7 @@ note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace</c
     <nav aria-labelledby="f-project"><h2 id="f-project">Project</h2><ul>
       <li><a href="https://github.com/Shivam909058/easy-rust">Source code</a></li>
       <li><a href="https://github.com/Shivam909058/easy-rust/issues">Issues</a></li>
+      <li><a href="https://github.com/Shivam909058/easy-rust/releases">Releases</a></li>
       <li><a href="https://github.com/Shivam909058/easy-rust/blob/main/CHANGELOG.md">Changelog</a></li>
       <li><a href="https://github.com/Shivam909058/easy-rust/tree/main/examples">Examples</a></li>
     </ul></nav>

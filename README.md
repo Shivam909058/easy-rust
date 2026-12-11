@@ -67,6 +67,17 @@ cargo install --git https://github.com/Shivam909058/easy-rust    # installs the 
 rt version
 ```
 
+Or download a prebuilt binary (you still need Rust: `rt` calls `cargo`). Pick
+your system: `aarch64-apple-darwin` (Apple silicon), `x86_64-apple-darwin`
+(Intel Mac), `x86_64-unknown-linux-gnu` or `aarch64-unknown-linux-gnu`:
+
+```sh
+curl -sSfL https://github.com/Shivam909058/easy-rust/releases/latest/download/rt-aarch64-apple-darwin.tar.gz | tar -xz
+sudo mv rt /usr/local/bin/
+```
+
+All binaries and their checksums are on the [releases page](https://github.com/Shivam909058/easy-rust/releases).
+
 If something is not working, run `rt doctor`: it checks the toolchain and the
 project and prints a fix for each problem.
 

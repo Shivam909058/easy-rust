@@ -22,6 +22,17 @@ Then install `rt` from the repository:
 $ cargo install --git https://github.com/Shivam909058/easy-rust
 ```
 
+Or download a prebuilt binary (you still need Rust: `rt` calls `cargo`). Pick
+your system: `aarch64-apple-darwin` (Apple silicon), `x86_64-apple-darwin`
+(Intel Mac), `x86_64-unknown-linux-gnu` or `aarch64-unknown-linux-gnu`:
+
+```console
+$ curl -sSfL https://github.com/Shivam909058/easy-rust/releases/latest/download/rt-aarch64-apple-darwin.tar.gz | tar -xz
+$ sudo mv rt /usr/local/bin/
+```
+
+All binaries and their checksums are on the [releases page](https://github.com/Shivam909058/easy-rust/releases).
+
 Check that it works:
 
 ```console
